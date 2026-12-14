@@ -17,6 +17,7 @@ windows:
         - lint: task watch:lint
         - test: task watch:test
         - openapi: task watch:openapi
+        - go: task watch:go
   - sites:
       panes:
         - shell:

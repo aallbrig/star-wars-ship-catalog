@@ -48,7 +48,19 @@ tasks:
     cmds:
       - task: lint
       - task: test
+      - task: vuln
       - task: dev:check
+
+  vuln:
+    desc: Dependency vulnerability scans
+    cmds:
+      - task: vuln:go
+
+  vuln:go:
+    desc: govulncheck the Go module (reachable stdlib and dependency vulnerabilities)
+    dir: api
+    cmds:
+      - go tool govulncheck ./...
 
   lint:
     desc: Run every pre-commit hook on all tracked files (git add new files first)
@@ -62,6 +74,12 @@ tasks:
       - SKIP=no-commit-to-branch pre-commit run check-openapi-schema --all-files
       - npx --no-install redocly lint contract/openapi.yaml --format stylish
 
+  lint:go:
+    desc: golangci-lint (every linter on, gofumpt and goimports formatters) on the Go module
+    dir: api
+    cmds:
+      - golangci-lint run ./...
+
   lint:sh:
     desc: shellcheck (enable=all) and shfmt drift check on shell scripts
     cmds:
@@ -72,8 +90,15 @@ tasks:
     desc: Apply formatting fixes
     cmds:
       - task: format:sh
+      - task: format:go
       - pre-commit run end-of-file-fixer --all-files || true
       - pre-commit run trailing-whitespace --all-files || true
+
+  format:go:
+    desc: Rewrite Go code with gofumpt and goimports
+    dir: api
+    cmds:
+      - golangci-lint fmt ./...
 
   format:sh:
     desc: Rewrite shell scripts with shfmt
@@ -83,7 +108,14 @@ tasks:
   test:
     desc: All tests
     cmds:
+      - task: test:go
       - task: test:sh
+
+  test:go:
+    desc: Go tests with the race detector
+    dir: api
+    cmds:
+      - go test -race -count=1 ./...
 
   test:sh:
     desc: bats tests for scripts and harness
@@ -104,6 +136,11 @@ tasks:
     desc: Re-validate the OpenAPI document on change (watch pane)
     cmds:
       - watchexec -e yaml,json --watch contract --restart -- task lint:openapi
+
+  watch:go:
+    desc: Re-run Go lint and tests on change (watch pane)
+    cmds:
+      - watchexec -e go,mod,yml --watch api --restart -- 'task lint:go && task test:go'
 
   watch:test:
     desc: Re-run tests on change (watch pane)

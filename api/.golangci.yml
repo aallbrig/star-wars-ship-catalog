@@ -1,0 +1,55 @@
+---
+# Strictest practical set: every linter on, then only the ones that fight each other or this
+# codebase's shape turned off, each with a reason.
+version: '2'
+run:
+  tests: true
+linters:
+  default: all
+  disable:
+    - depguard # no module allow-list to enforce; imports are reviewed instead
+    - exhaustruct # zero values are deliberate (e.g. empty StarshipPage on error)
+    - exhaustruct_v5 # same as exhaustruct
+    - varnamelen # short names (r, w, s, m) are idiomatic in tight scopes
+    - wsl # superseded by wsl_v5
+    - wsl_v5 # whitespace style is gofumpt's job
+    - nlreturn # same: whitespace style
+    - testpackage # we already use external _test packages where it matters
+    - ireturn # generated strict-server code returns interfaces by design
+    - gochecknoglobals # immutable lookup tables (suffixes, aliases) are package-level by design
+    - gomodguard # deprecated; gomodguard_v2 is enabled by default: all
+  settings:
+    revive:
+      enable-all-rules: false
+    funlen:
+      lines: 80
+      statements: 50
+    lll:
+      line-length: 120
+    mnd:
+      ignored-functions: ['strconv.*']
+    wrapcheck:
+      ignore-package-globs: ['github.com/aallbrig/developer_town_interview/api/*']
+    paralleltest:
+      ignore-missing-subtests: false
+  exclusions:
+    generated: strict
+    rules:
+      - path: _test\.go
+        # Test tables repeat literals for readability; tests are long and branchy by nature;
+        # fake servers write test-controlled bytes.
+        linters: [funlen, dupl, maintidx, gocognit, cyclop, goconst, gosec]
+      - path: internal/swapi/record\.go
+        # SWAPI's wire format is snake_case; these tags must match it.
+        linters: [tagliatelle]
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    gofumpt:
+      extra:
+        group-params: true
+        clothe-returns: true
+    goimports:
+      local-prefixes: [github.com/aallbrig/developer_town_interview/api]

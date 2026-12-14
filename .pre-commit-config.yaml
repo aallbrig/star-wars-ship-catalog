@@ -54,6 +54,18 @@ repos:
         args: [--schemafile, https://json.schemastore.org/pre-commit-config.json]
   - repo: local
     hooks:
+      - id: golangci-lint
+        name: golangci-lint (Go, all linters + formatters)
+        entry: bash -c 'cd api && golangci-lint run ./...'
+        language: system
+        pass_filenames: false
+        files: ^api/
+      - id: go-test
+        name: go test -race
+        entry: bash -c 'cd api && go test -race ./...'
+        language: system
+        pass_filenames: false
+        files: ^api/
       - id: redocly-lint
         name: redocly lint (OpenAPI)
         entry: bash -c '[ -d node_modules ] || { echo "node_modules missing, run task setup"; exit 1; }; npx --no-install redocly lint contract/openapi.yaml --format stylish'
