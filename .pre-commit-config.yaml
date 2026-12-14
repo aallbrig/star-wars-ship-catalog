@@ -60,6 +60,18 @@ repos:
         language: system
         pass_filenames: false
         files: ^api/
+      - id: web-gates
+        name: web (tsc, eslint, prettier, knip, vitest)
+        entry: bash -c 'cd web && [ -d node_modules ] || { echo "web/node_modules missing, run task setup"; exit 1; }; npx tsc -b && npx eslint . --max-warnings=0 && npx prettier --check . && npx knip && npx vitest run'
+        language: system
+        pass_filenames: false
+        files: ^web/
+      - id: codegen-drift
+        name: generated code matches contract/openapi.yaml
+        entry: task codegen:check
+        language: system
+        pass_filenames: false
+        files: ^(contract/|api/internal/httpapi/|web/src/api/|web/openapi-config\.ts$)
       - id: go-test
         name: go test -race
         entry: bash -c 'cd api && go test -race ./...'

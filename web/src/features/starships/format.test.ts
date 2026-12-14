@@ -1,0 +1,21 @@
+import { describe, expect, it } from "vitest";
+import { formatCount, formatMeasure, formatRange } from "./format";
+
+describe("format", () => {
+  it("shows unknown values as an em dash", () => {
+    expect(formatCount(null)).toBe("—");
+    expect(formatMeasure(null)).toBe("—");
+    expect(formatRange(null)).toBe("—");
+  });
+
+  it("groups thousands and keeps up to two decimals", () => {
+    expect(formatCount(1_000_000_000_000)).toBe("1,000,000,000,000");
+    expect(formatMeasure(34.37)).toBe("34.37");
+    expect(formatMeasure(120000)).toBe("120,000");
+  });
+
+  it("shows a span with an en dash and a single value plainly", () => {
+    expect(formatRange({ min: 30, max: 165 })).toBe("30–165");
+    expect(formatRange({ min: 4, max: 4 })).toBe("4");
+  });
+});

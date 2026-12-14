@@ -18,6 +18,10 @@ windows:
         - test: task watch:test
         - openapi: task watch:openapi
         - go: task watch:go
+        - web: task watch:web
   - sites:
+      layout: main-horizontal
       panes:
         - shell:
+        - api: task dev:api
+        - web: task dev:web

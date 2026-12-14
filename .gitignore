@@ -6,3 +6,5 @@ obj/
 .env.*
 !.env.example
 *.log
+coverage/
+*.tsbuildinfo

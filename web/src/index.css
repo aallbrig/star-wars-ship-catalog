@@ -1,0 +1,15 @@
+body {
+  background: var(--bs-tertiary-bg);
+}
+
+.starship-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.numeric {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
