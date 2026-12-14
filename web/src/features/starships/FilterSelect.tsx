@@ -1,10 +1,5 @@
 import { useId } from "react";
-
-interface Option {
-  id: string;
-  name: string;
-  starshipCount: number;
-}
+import type { Option } from "../../api/generated";
 
 interface Props {
   label: string;
@@ -12,17 +7,11 @@ interface Props {
   options: readonly Option[];
   value: string;
   onChange: (id: string) => void;
-  disabled?: boolean;
 }
 
-export function FilterSelect({
-  label,
-  allLabel,
-  options,
-  value,
-  onChange,
-  disabled = false,
-}: Props) {
+// One facet as a select. Each option shows how many Starships it would leave given the other
+// filters; one that would leave none is disabled unless it is the current choice.
+export function FilterSelect({ label, allLabel, options, value, onChange }: Props) {
   const id = useId();
   return (
     <div>
@@ -33,14 +22,13 @@ export function FilterSelect({
         id={id}
         className="form-select"
         value={value}
-        disabled={disabled}
         onChange={(e) => {
           onChange(e.target.value);
         }}
       >
         <option value="">{allLabel}</option>
         {options.map((o) => (
-          <option key={o.id} value={o.id}>
+          <option key={o.id} value={o.id} disabled={o.starshipCount === 0 && o.id !== value}>
             {o.name} ({o.starshipCount})
           </option>
         ))}

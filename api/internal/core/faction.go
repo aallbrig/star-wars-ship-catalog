@@ -9,14 +9,3 @@ type Faction struct {
 	ID   FactionID
 	Name string
 }
-
-// FlownBy reports whether the Faction id flew the Starship.
-func (s Starship) FlownBy(id FactionID) bool {
-	for _, f := range s.Factions {
-		if f.ID == id {
-			return true
-		}
-	}
-
-	return false
-}

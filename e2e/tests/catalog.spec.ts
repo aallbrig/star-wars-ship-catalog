@@ -7,6 +7,17 @@ async function openMenuOnPhones(page: Page) {
   }
 }
 
+// On phones the facet selects fold behind a Filters button.
+async function openFiltersOnPhones(page: Page) {
+  const toggle = page.getByRole("button", { name: /^Filters/ });
+  if (
+    (await toggle.isVisible()) &&
+    (await toggle.getAttribute("aria-expanded")) === "false"
+  ) {
+    await toggle.click();
+  }
+}
+
 async function closeMenuOnPhones(page: Page) {
   if (await page.getByRole("button", { name: "Menu" }).isVisible()) {
     await page.keyboard.press("Escape");
@@ -40,6 +51,7 @@ test("sign in, browse, filter by Manufacturer, inspect a ship, sign out", async 
   await closeMenuOnPhones(page);
 
   // Choosing a Manufacturer narrows the table; choosing none shows all again.
+  await openFiltersOnPhones(page);
   const select = page.getByRole("combobox", { name: "Manufacturer" });
   await select.selectOption("kuat-drive-yards");
   await expect(
@@ -62,6 +74,7 @@ test("sign in, browse, filter by Manufacturer, inspect a ship, sign out", async 
   await page.getByRole("button", { name: "Close" }).click();
   await expect(detail).toBeHidden();
 
+  await openFiltersOnPhones(page);
   await select.selectOption("");
   await expect(
     page.getByRole("status", { name: "Showing 36 of 36 Starships" }),
@@ -85,6 +98,43 @@ test("the API refuses unauthenticated requests with JSON", async ({
   expect(response.headers()["content-type"]).toContain(
     "application/problem+json",
   );
+});
+
+test("search, facets and sort narrow and order the real catalog", async ({
+  page,
+}) => {
+  await page.goto("/?sort=length&order=desc");
+  await page.getByLabel(/email/i).fill("luke@rebellion.example");
+  await page.getByLabel(/password/i).fill("usetheforce");
+  await page.getByRole("button", { name: /login/i }).click();
+  await expect(
+    page.getByRole("status", { name: "Showing 36 of 36 Starships" }),
+  ).toBeVisible();
+  await expect(page.getByRole("rowheader").first()).toContainText("Death Star");
+
+  await openFiltersOnPhones(page);
+  await page
+    .getByRole("combobox", { name: "Type" })
+    .selectOption("capital-ship");
+  await expect(
+    page.getByRole("status", { name: "Showing 7 of 36 Starships" }),
+  ).toBeVisible();
+  // Counts follow the other filters: no capital ship is under 20 m.
+  await expect(
+    page.getByRole("option", { name: "Under 20 m (0)" }),
+  ).toBeDisabled();
+  await page.getByRole("combobox", { name: "Size" }).selectOption("over-10km");
+  await expect(
+    page.getByRole("status", { name: "Showing 2 of 36 Starships" }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Clear filters" }).first().click();
+  await page.getByRole("searchbox", { name: "Search" }).fill("x-wing");
+  await expect(
+    page.getByRole("status", { name: "Showing 1 of 36 Starships" }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/q=x-wing/);
+  await expect(page).toHaveURL(/order=desc/);
 });
 
 test("a deep link survives signing in", async ({ page }) => {

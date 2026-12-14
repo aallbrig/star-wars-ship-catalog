@@ -16,6 +16,7 @@ const fleet: Starship[] = [
   starship({
     id: "15",
     name: "Executor",
+    starshipClass: "Star dreadnought",
     manufacturers: [kuat],
     manufacturerCredit: kuat.name,
     factions: [empire],
@@ -23,6 +24,7 @@ const fleet: Starship[] = [
   starship({
     id: "12",
     name: "X-wing",
+    starshipClass: "Starfighter",
     manufacturers: [incom],
     manufacturerCredit: incom.name,
     factions: [rebels],
@@ -30,40 +32,61 @@ const fleet: Starship[] = [
   starship({
     id: "3",
     name: "Star Destroyer",
+    starshipClass: "Star destroyer",
     manufacturers: [kuat],
     manufacturerCredit: kuat.name,
     factions: [empire, rebels],
   }),
 ];
 
+interface Choice {
+  id: string;
+  name: string;
+}
+// A stand-in for the API's facets: Type here is just the class.
+const optionsOf: Record<string, (s: Starship) => Choice[]> = {
+  type: (s) => [{ id: s.starshipClass.toLowerCase().replaceAll(" ", "-"), name: s.starshipClass }],
+  size: () => [],
+  faction: (s) => s.factions,
+  manufacturer: (s) => s.manufacturers,
+};
+
+function matches(s: Starship, params: URLSearchParams, skip = "") {
+  const q = params.get("q")?.toLowerCase() ?? "";
+  return (
+    (s.name.toLowerCase().includes(q) || s.model.toLowerCase().includes(q)) &&
+    Object.entries(optionsOf).every(([facet, of]) => {
+      const id = params.get(facet);
+      return facet === skip || id === null || of(s).some((o) => o.id === id);
+    })
+  );
+}
+
 function serveCatalog() {
   server.use(
-    http.get("*/api/manufacturers", () =>
-      HttpResponse.json({
-        items: [
-          { ...incom, starshipCount: 1 },
-          { ...kuat, starshipCount: 2 },
-        ],
-      }),
-    ),
-    http.get("*/api/factions", () =>
-      HttpResponse.json({
-        items: [
-          { ...empire, starshipCount: 2 },
-          { ...rebels, starshipCount: 2 },
-        ],
-      }),
-    ),
     http.get("*/api/starships", ({ request }) => {
       const params = new URL(request.url).searchParams;
-      const manufacturer = params.get("manufacturer");
-      const faction = params.get("faction");
-      const items = fleet.filter(
-        (s) =>
-          (manufacturer === null || s.manufacturers.some((m) => m.id === manufacturer)) &&
-          (faction === null || s.factions.some((f) => f.id === faction)),
+      const items = fleet.filter((s) => matches(s, params));
+      if (params.get("sort") === "name") {
+        items.sort((a, b) => a.name.localeCompare(b.name));
+      }
+      if (params.get("order") === "desc") {
+        items.reverse();
+      }
+      const facets = Object.fromEntries(
+        Object.entries(optionsOf).map(([facet, of]) => {
+          const all = new Map(fleet.flatMap(of).map((o) => [o.id, o]));
+          const left = fleet.filter((s) => matches(s, params, facet));
+          return [
+            facet,
+            [...all.values()].map((o) => ({
+              ...o,
+              starshipCount: left.filter((s) => of(s).some((x) => x.id === o.id)).length,
+            })),
+          ];
+        }),
       );
-      return HttpResponse.json({ items, total: fleet.length });
+      return HttpResponse.json({ items, total: fleet.length, facets });
     }),
   );
 }
@@ -112,7 +135,7 @@ describe("StarshipsPage", () => {
     expect(window.location.search).toBe("");
   });
 
-  it("combines Manufacturer and Faction, explains no match, and clears both", async () => {
+  it("counts each option against the other filters, explains no match, and clears", async () => {
     serveCatalog();
     const user = userEvent.setup();
     renderWithStore(<StarshipsPage />);
@@ -122,18 +145,50 @@ describe("StarshipsPage", () => {
     await user.selectOptions(factionSelect, "galactic-empire");
     await screen.findByRole("status", { name: "Showing 2 of 3 Starships" });
     await expectRows(["Executor", "Star Destroyer"]);
+    // No Imperial ship is Incom's, so choosing Incom now would empty the list.
+    expect(await screen.findByRole("option", { name: "Incom Corporation (0)" })).toBeDisabled();
+    expect(screen.getByRole("option", { name: "Starfighter (0)" })).toBeDisabled();
 
-    await user.selectOptions(
-      screen.getByRole("combobox", { name: "Manufacturer" }),
-      "incom-corporation",
-    );
+    await user.type(screen.getByRole("searchbox", { name: "Search" }), "x-wing");
     await screen.findByRole("status", { name: "Showing 0 of 3 Starships" });
     expect(screen.getByText("No Starships match these filters.")).toBeInTheDocument();
-    expect(window.location.search).toBe("?faction=galactic-empire&manufacturer=incom-corporation");
+    expect(window.location.search).toBe("?faction=galactic-empire&q=x-wing");
 
     await user.click(screen.getAllByRole("button", { name: "Clear filters" })[0] ?? factionSelect);
     await screen.findByRole("status", { name: "Showing 3 of 3 Starships" });
     expect(window.location.search).toBe("");
+    expect(screen.getByRole("searchbox", { name: "Search" })).toHaveValue("");
+  });
+
+  it("searches by name or model", async () => {
+    serveCatalog();
+    const user = userEvent.setup();
+    renderWithStore(<StarshipsPage />);
+    await user.type(await screen.findByRole("searchbox", { name: "Search" }), "destroyer");
+
+    await screen.findByRole("status", { name: "Showing 1 of 3 Starships" });
+    await expectRows(["Star Destroyer"]);
+    expect(window.location.search).toBe("?q=destroyer");
+  });
+
+  it("sorts from the Sort select and from the column headers", async () => {
+    serveCatalog();
+    const user = userEvent.setup();
+    renderWithStore(<StarshipsPage />);
+    await screen.findByRole("status", { name: "Showing 3 of 3 Starships" });
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Sort" }), "name:desc");
+    await expectRows(["X-wing", "Star Destroyer", "Executor"]);
+    expect(window.location.search).toBe("?sort=name&order=desc");
+    expect(screen.getByRole("columnheader", { name: /Name/ })).toHaveAttribute(
+      "aria-sort",
+      "descending",
+    );
+
+    await user.click(screen.getByRole("button", { name: /^Name/ }));
+    await expectRows(["Executor", "Star Destroyer", "X-wing"]);
+    expect(window.location.search).toBe("?sort=name");
+    expect(screen.getByText(/Starships, name, a–z/)).toBeInTheDocument();
   });
 
   it("starts from the Manufacturer in the URL", async () => {
@@ -203,7 +258,6 @@ describe("StarshipsPage", () => {
 
   it("explains when the catalog cannot be loaded", async () => {
     server.use(
-      http.get("*/api/manufacturers", () => HttpResponse.json({ items: [] })),
       http.get("*/api/starships", () =>
         HttpResponse.json({ title: "Internal Server Error", status: 500 }, { status: 500 }),
       ),
