@@ -35,12 +35,12 @@ setup() {
   [[ "${output}" == *"usage: pr_merge.sh PR_NUMBER"* ]]
 }
 
-@test "every 'task X' named in tmuxinator, hooks and Taskfile exists" {
+@test "every 'task X' named in docs, tmuxinator, hooks and Taskfile exists" {
   local json defined mentions named missing=()
   json=$(task --list-all --json)
   defined=$(jq -r '.tasks[].name' <<< "${json}")
   # A preceding space, quote, backtick or line start: "go-task golangci-lint" is not a task.
-  mentions=$(grep -rhoE '(^|[[:space:]"`(])task [a-z][a-z0-9:_-]*' .tmuxinator .pre-commit-config.yaml Taskfile.yml scripts)
+  mentions=$(grep -rhoE '(^|[[:space:]"`(])task [a-z][a-z0-9:_-]*' .tmuxinator .pre-commit-config.yaml Taskfile.yml scripts README.md docs/adr CLAUDE.md)
   named=$(sed -E 's/.*task ([a-z][a-z0-9:_-]*)$/\1/' <<< "${mentions}")
   for t in ${named}; do
     grep -qxF "${t}" <<< "${defined}" || missing+=("${t}")
