@@ -16,3 +16,12 @@ _Avoid_: Maker, builder, manufacturer string
 The free-text line SWAPI publishes for a Starship naming one or more Manufacturers, e.g.
 "Kuat Drive Yards, Fondor Shipyards".
 _Avoid_: Manufacturer (when the raw text is meant)
+
+**Picture**:
+A published image of a Starship, credited to the article it comes from.
+_Avoid_: Image, photo, thumbnail (a thumbnail is just a small Picture)
+
+**Replica**:
+An interactive 3D model of a Starship, either a freely licensed one credited to its creator or
+one built for this catalog from the Starship's Picture.
+_Avoid_: Model (SWAPI's "model" is the Starship's model name), 3D model, mesh

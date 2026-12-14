@@ -86,6 +86,20 @@ func rangeColumns(r *core.Range) (*int64, *int64) {
 	return &r.Min, &r.Max
 }
 
+type replicaColumns struct {
+	title, creator, license, sourceURL sql.NullString
+}
+
+func (r replicaColumns) toCore() *core.Replica {
+	if !r.title.Valid {
+		return nil
+	}
+
+	return &core.Replica{
+		Title: r.title.String, Creator: r.creator.String, License: r.license.String, SourceURL: r.sourceURL.String,
+	}
+}
+
 func rangeFrom(minimum, maximum sql.NullInt64) *core.Range {
 	if !minimum.Valid || !maximum.Valid {
 		return nil
@@ -106,8 +120,9 @@ func ptr[T any](v sql.Null[T]) *T {
 func (s *Store) Starships(ctx context.Context) ([]core.Starship, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT s.id, s.name, s.model, s.class, s.manufacturer_credit,
 		s.crew_min, s.crew_max, s.passengers_min, s.passengers_max, s.cost_in_credits, s.length_meters,
-		s.hyperdrive_rating, p.credit_title, p.credit_url
-		FROM starships s LEFT JOIN pictures p ON p.starship_id = s.id ORDER BY s.id`)
+		s.hyperdrive_rating, p.credit_title, p.credit_url, r.title, r.creator, r.license, r.source_url
+		FROM starships s LEFT JOIN pictures p ON p.starship_id = s.id
+		LEFT JOIN replicas r ON r.starship_id = s.id ORDER BY s.id`)
 	if err != nil {
 		return nil, fmt.Errorf("query starships: %w", err)
 	}
@@ -120,8 +135,10 @@ func (s *Store) Starships(ctx context.Context) ([]core.Starship, error) {
 		var cost sql.Null[int64]
 		var length, hyperdrive sql.Null[float64]
 		var creditTitle, creditURL sql.NullString
+		var replica replicaColumns
 		err = rows.Scan(&st.ID, &st.Name, &st.Model, &st.Class, &st.ManufacturerCredit,
-			&crewMin, &crewMax, &paxMin, &paxMax, &cost, &length, &hyperdrive, &creditTitle, &creditURL)
+			&crewMin, &crewMax, &paxMin, &paxMax, &cost, &length, &hyperdrive, &creditTitle, &creditURL,
+			&replica.title, &replica.creator, &replica.license, &replica.sourceURL)
 		if err != nil {
 			return nil, fmt.Errorf("scan starship: %w", err)
 		}
@@ -130,6 +147,7 @@ func (s *Store) Starships(ctx context.Context) ([]core.Starship, error) {
 		if creditTitle.Valid && creditURL.Valid {
 			st.Picture = &core.Picture{CreditTitle: creditTitle.String, CreditURL: creditURL.String}
 		}
+		st.Replica = replica.toCore()
 		index[st.ID] = len(starships)
 		starships = append(starships, st)
 	}

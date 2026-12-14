@@ -20,6 +20,7 @@ export function starship(overrides: Partial<Starship> = {}): Starship {
       creditTitle: "Millennium Falcon",
       creditUrl: "https://starwars.fandom.com/wiki/Millennium_Falcon",
     },
+    replica: null,
     ...overrides,
   };
 }

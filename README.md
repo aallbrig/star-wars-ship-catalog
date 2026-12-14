@@ -21,7 +21,7 @@ Open <http://localhost:8080> and sign in as **luke@rebellion.example** / **useth
 |------|--------|
 | API | Go, `net/http`, server generated from an OpenAPI 3.0 contract (oapi-codegen) |
 | Data | One-shot ingest of swapi.tech into SQLite (pure Go driver) |
-| Web | React + TypeScript (Vite), Redux Toolkit + RTK Query hooks generated from the same contract, Bootstrap, Motion |
+| Web | React + TypeScript (Vite), Redux Toolkit + RTK Query hooks generated from the same contract, Bootstrap, Motion, three.js (lazy, flagged) |
 | Auth | Dex (identity provider) + oauth2-proxy, enforced by nginx; the API verifies the ID token itself |
 | Run | Docker Compose: gateway, web, api, ingest, dex, oauth2-proxy |
 
@@ -55,6 +55,10 @@ flowchart LR
   disambiguation pages) and stores it in SQLite. Every picture links back to its article.
   Pictures are fetched at runtime and never committed; this is a non-commercial fan project.
   See [ADR 0006](docs/adr/0006-pictures-from-wookieepedia-at-ingest.md).
+- **3D replicas behind a feature flag.** The footer link (or `?flags=ship-replicas`) turns on
+  interactive three.js replicas: freely licensed models (CC-BY 3.0, credited) for the X-wing
+  and Star Destroyer, fetched at ingest like pictures, and hand-built ones for the TIE Advanced
+  x1 and Death Star, modelled on their reference pictures. Flags live in the browser only.
 - **Offline-safe demo.** If swapi.tech is unreachable, ingest falls back to a bundled snapshot.
   `task ingest:remap` re-applies the mapping to landed data without fetching.
 - **Strict gates on every commit.** gitleaks; golangci-lint with every linter on; TypeScript

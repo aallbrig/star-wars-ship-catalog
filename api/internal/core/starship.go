@@ -28,6 +28,8 @@ type Starship struct {
 	HyperdriveRating *float64
 	// Picture is nil when no picture of the Starship is known.
 	Picture *Picture
+	// Replica is nil when no 3D model of the Starship is known.
+	Replica *Replica
 }
 
 // BuiltBy reports whether id is one of the Starship's Manufacturers.

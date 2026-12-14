@@ -36,11 +36,9 @@ func (failingRepo) PictureFile(context.Context, string) (core.PictureFile, error
 	return core.PictureFile{}, errStore
 }
 
-// catalogStore is what the server reads: Starships and their pictures.
-type catalogStore interface {
-	core.StarshipRepository
-	core.PictureRepository
-}
+func (failingRepo) ReplicaFile(context.Context, string) ([]byte, error) { return nil, errStore }
+
+type catalogStore = httpapi.Store
 
 // withPicture is a catalog holding one picture, of the X-wing.
 type withPicture struct {
@@ -97,7 +95,7 @@ func serve(
 ) (response, []byte) {
 	t.Helper()
 	log := slog.New(slog.DiscardHandler)
-	handler, err := httpapi.NewHandler(httpapi.NewServer(repo, repo, log), auth, log)
+	handler, err := httpapi.NewHandler(httpapi.NewServer(repo, log), auth, log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -274,3 +272,22 @@ func TestStarshipPictureErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestStarshipReplica(t *testing.T) {
+	t.Parallel()
+	resp, _ := serve(t, snapshotRepo(t), luke, "/api/starships/12/replica")
+	expect(t, resp, http.StatusNotFound, "application/problem+json")
+	resp, _ = serve(t, failingRepo{}, luke, "/api/starships/12/replica")
+	expect(t, resp, http.StatusInternalServerError, "application/problem+json")
+	resp, body := serve(t, withReplica{snapshotRepo(t)}, luke, "/api/starships/12/replica")
+	expect(t, resp, http.StatusOK, "model/gltf-binary")
+	if string(body) != "glTF" {
+		t.Errorf("body = %q", body)
+	}
+}
+
+type withReplica struct {
+	memstore.Store
+}
+
+func (withReplica) ReplicaFile(context.Context, string) ([]byte, error) { return []byte("glTF"), nil }

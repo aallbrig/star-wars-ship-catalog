@@ -54,3 +54,14 @@ CREATE TABLE IF NOT EXISTS pictures (
   data         BLOB NOT NULL,
   fetched_at   TEXT NOT NULL
 );
+
+-- Replicas (3D models), like pictures: keyed by Starship id, replaced only on a good fetch.
+CREATE TABLE IF NOT EXISTS replicas (
+  starship_id TEXT PRIMARY KEY,
+  title       TEXT NOT NULL,
+  creator     TEXT NOT NULL,
+  license     TEXT NOT NULL,
+  source_url  TEXT NOT NULL,
+  data        BLOB NOT NULL CHECK (substr(data, 1, 4) = CAST('glTF' AS BLOB)),
+  fetched_at  TEXT NOT NULL
+);

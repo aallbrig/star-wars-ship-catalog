@@ -81,3 +81,34 @@ test("a deep link survives signing in", async ({ page }) => {
     page.getByRole("link", { name: /Wookieepedia · Executor/ }),
   ).toHaveAttribute("href", "https://starwars.fandom.com/wiki/Executor");
 });
+
+test("the footer's flag link turns on 3D replicas for the open ship", async ({
+  page,
+}) => {
+  await page.goto("/?ship=12");
+  await page.getByLabel(/email/i).fill("luke@rebellion.example");
+  await page.getByLabel(/password/i).fill("usetheforce");
+  await page.getByRole("button", { name: /login/i }).click();
+  // The link is in the ship's details (first; a phone's sheet covers the footer) and the footer.
+  await page
+    .getByRole("link", { name: "View the X-wing in 3D (beta)" })
+    .filter({ visible: true })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("img", { name: "3D replica of the X-wing" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: /by Ross B \(CC-BY 3\.0\)/ }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Picture" }).click();
+  await expect(
+    page.getByRole("img", { name: "X-wing", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("link", { name: "Turn off 3D replicas" })
+    .filter({ visible: true })
+    .first()
+    .click();
+  await expect(page.getByRole("button", { name: "Picture" })).toHaveCount(0);
+});
