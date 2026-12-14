@@ -1,0 +1,111 @@
+---
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: '3'
+
+# build and site:* arrive with the app code they drive; only tasks with something to run exist.
+vars:
+  SESSION: developer_town_interview
+  SHELL_FILES:
+    sh: git ls-files '*.sh' '*.bats' | tr '\n' ' '
+
+tasks:
+  default:
+    cmds:
+      - task --list
+
+  setup:
+    desc: Install the pre-commit and pre-push git hooks
+    cmds:
+      - pre-commit install --install-hooks
+
+  ci:
+    desc: All quality gates, no live services (also the pre-push hook)
+    cmds:
+      - task: lint
+      - task: test
+      - task: dev:check
+
+  lint:
+    desc: Run every pre-commit hook on all tracked files (git add new files first)
+    cmds:
+      - task: warn-untracked
+      - SKIP=no-commit-to-branch pre-commit run --all-files
+
+  lint:sh:
+    desc: shellcheck (enable=all) and shfmt drift check on shell scripts
+    cmds:
+      - shellcheck {{.SHELL_FILES}}
+      - shfmt -d {{.SHELL_FILES}}
+
+  format:
+    desc: Apply formatting fixes
+    cmds:
+      - task: format:sh
+      - pre-commit run end-of-file-fixer --all-files || true
+      - pre-commit run trailing-whitespace --all-files || true
+
+  format:sh:
+    desc: Rewrite shell scripts with shfmt
+    cmds:
+      - shfmt -w {{.SHELL_FILES}}
+
+  test:
+    desc: All tests
+    cmds:
+      - task: test:sh
+
+  test:sh:
+    desc: bats tests for scripts and harness
+    cmds:
+      - bats tests
+
+  warn-untracked:
+    internal: true
+    cmds:
+      - '[ -z "$(git ls-files --others --exclude-standard)" ] || echo "WARNING: untracked files are skipped by hooks; git add them first"'
+
+  watch:lint:
+    desc: Re-run shell lint on change (watch pane)
+    cmds:
+      - watchexec -e sh,bats --watch scripts --watch tests --restart -- task lint:sh
+
+  watch:test:
+    desc: Re-run tests on change (watch pane)
+    cmds:
+      - watchexec -e sh,bats,yml --watch scripts --watch tests --watch .tmuxinator --restart -- task test
+
+  dev:
+    desc: Attach to the dev tmux session, creating it first if it is not running (singleton)
+    cmds:
+      - bash scripts/dev_session.sh up
+
+  dev:attach:
+    desc: Attach to the running dev tmux session without creating one
+    cmds:
+      - bash scripts/dev_session.sh attach
+
+  dev:recycle:
+    desc: Kill the dev tmux session (and pane process trees) and start a fresh one
+    cmds:
+      - bash scripts/dev_session.sh recycle
+
+  dev:stop:
+    desc: Kill the dev tmux session and its pane process trees
+    cmds:
+      - bash scripts/dev_session.sh stop
+
+  dev:check:
+    desc: Render the tmuxinator project without starting anything
+    cmds:
+      - tmuxinator debug --project-config .tmuxinator/{{.SESSION}}.yml >/dev/null
+
+  agent:remote-control:
+    desc: Run Claude Code with Remote Control enabled (the dev session's agent pane)
+    cmds:
+      - claude --remote-control {{.SESSION}}
+
+  pr:merge:
+    desc: "Pass the PR's gate (its CI, or local task ci if none), then merge: task pr:merge -- N"
+    cmds:
+      - bash scripts/pr_merge.sh {{.CLI_ARGS}}

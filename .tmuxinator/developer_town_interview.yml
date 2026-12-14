@@ -1,0 +1,21 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/tmuxinator.json
+
+name: developer_town_interview
+root: .
+enable_pane_titles: true
+windows:
+  - dev:
+      layout: main-vertical
+      panes:
+        - shell:
+        - agent: task agent:remote-control
+  - watch:
+      layout: tiled
+      panes:
+        - shell:
+        - lint: task watch:lint
+        - test: task watch:test
+  - sites:
+      panes:
+        - shell:

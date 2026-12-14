@@ -1,0 +1,3 @@
+# Default ruleset plus nothing allowlisted; add narrow allowlists here only with a comment why.
+[extend]
+useDefault = true

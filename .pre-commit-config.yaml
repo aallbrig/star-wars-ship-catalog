@@ -1,0 +1,70 @@
+---
+default_install_hook_types: [pre-commit, pre-push]
+default_stages: [pre-commit]
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.0
+    hooks:
+      - id: gitleaks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-json
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+      - id: check-merge-conflict
+        # Without this it only fires mid-merge, so committed markers pass.
+        args: [--assume-in-merge]
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+      - id: no-commit-to-branch
+        args: [--branch, main]
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1-1
+    hooks:
+      - id: shellcheck
+        # Strictness lives in .shellcheckrc (enable=all).
+        types_or: [shell, bats]
+  - repo: https://github.com/scop/pre-commit-shfmt
+    rev: v3.15.0-1
+    hooks:
+      - id: shfmt
+        # Style lives in .editorconfig; -d fails on drift instead of rewriting.
+        args: [-d]
+        types_or: [shell, bats]
+  - repo: https://github.com/python-jsonschema/check-jsonschema
+    rev: 0.40.0
+    hooks:
+      - id: check-taskfile
+      - id: check-jsonschema
+        name: check tmuxinator project
+        files: ^\.tmuxinator/.*\.ya?ml$
+        args: [--schemafile, https://json.schemastore.org/tmuxinator.json]
+      - id: check-jsonschema
+        name: check pre-commit config
+        files: ^\.pre-commit-config\.yaml$
+        args: [--schemafile, https://json.schemastore.org/pre-commit-config.json]
+  - repo: local
+    hooks:
+      - id: bats
+        name: bats (shell unit tests)
+        entry: bats tests
+        language: system
+        pass_filenames: false
+        files: ^(scripts|tests|\.tmuxinator)/|^Taskfile\.yml$
+      - id: dev-check
+        name: tmuxinator project renders
+        entry: task dev:check
+        language: system
+        pass_filenames: false
+        files: ^\.tmuxinator/
+      - id: ci
+        name: task ci (pre-push gate)
+        entry: task ci
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

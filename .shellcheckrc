@@ -1,0 +1,3 @@
+# Strictest shellcheck: every optional check on, sourced files followed.
+enable=all
+external-sources=true
