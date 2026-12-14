@@ -95,8 +95,24 @@ tasks:
     env:
       PUBLIC_ORIGINS: '{{.ORIGINS}}'
     cmds:
-      - docker compose up --build --detach --wait --force-recreate gateway oauth2-proxy dex api web
+      - docker compose up --build --detach --wait --force-recreate gateway oauth2-proxy dex ingest api web
       - 'echo "Sign in as luke@rebellion.example / usetheforce at any of: {{.ORIGINS}}"'
+
+  ingest:
+    desc: Re-fetch swapi.tech into the running stack's catalog (falls back to the bundled snapshot)
+    cmds:
+      - docker compose run --rm ingest
+
+  ingest:remap:
+    desc: Re-map the already-landed raw payloads into the domain tables, without fetching
+    cmds:
+      - docker compose run --rm ingest remap
+
+  ingest:inspect:
+    desc: Open the catalog database (raw and mapped tables) in sqlite3
+    cmds:
+      - docker compose cp api:/data/catalog.db ./catalog.db
+      - sqlite3 -header -column ./catalog.db 'SELECT id, source, records, starships, manufacturers, finished_at FROM ingest_runs ORDER BY id DESC LIMIT 5'
 
   e2e:
     desc: Playwright happy path (desktop and phone) against the running stack (task up first)

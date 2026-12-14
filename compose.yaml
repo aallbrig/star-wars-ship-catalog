@@ -24,8 +24,25 @@ services:
   web:
     build: ./web
 
+  # Runs once per `up`: lands swapi.tech's payloads (or the bundled snapshot when offline) in
+  # SQLite and maps them into the domain. `task ingest` re-runs it.
+  ingest:
+    build: ./api
+    image: starship-catalog-api
+    entrypoint: [/ingest]
+    healthcheck:
+      disable: true
+    volumes:
+      - catalog:/data
+
   api:
     build: ./api
+    image: starship-catalog-api
+    depends_on:
+      ingest:
+        condition: service_completed_successfully
+    volumes:
+      - catalog:/data:ro
     environment:
       API_AUTH: oidc
       OIDC_ISSUER: http://localhost:8080/dex
@@ -69,3 +86,6 @@ services:
       OAUTH2_PROXY_LOGIN_URL: /dex/auth
       OAUTH2_PROXY_REDEEM_URL: http://dex:5556/dex/token
       OAUTH2_PROXY_OIDC_JWKS_URL: http://dex:5556/dex/keys
+
+volumes:
+  catalog:

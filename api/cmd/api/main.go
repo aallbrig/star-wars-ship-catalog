@@ -17,6 +17,7 @@ import (
 	"github.com/aallbrig/developer_town_interview/api/internal/httpapi"
 	"github.com/aallbrig/developer_town_interview/api/internal/memstore"
 	"github.com/aallbrig/developer_town_interview/api/internal/oidcauth"
+	"github.com/aallbrig/developer_town_interview/api/internal/sqlstore"
 	"github.com/aallbrig/developer_town_interview/api/internal/swapi"
 )
 
@@ -116,8 +117,17 @@ func portOf(addr string) string {
 	return ":" + addr
 }
 
-// openRepository loads the catalog from a saved SWAPI snapshot (API_SNAPSHOT).
+// openRepository opens the ingested catalog read-only (API_DB) or, for development without an
+// ingest run, maps a saved SWAPI snapshot into memory (API_SNAPSHOT).
 func openRepository() (core.StarshipRepository, error) {
+	if db := os.Getenv("API_DB"); db != "" {
+		store, err := sqlstore.OpenReadOnly(context.Background(), db)
+		if err != nil {
+			return nil, fmt.Errorf("open catalog: %w", err)
+		}
+
+		return store, nil
+	}
 	path := env("API_SNAPSHOT", "internal/swapi/testdata/starships.json")
 	f, err := os.Open(path) //nolint:gosec // operator-supplied path
 	if err != nil {
