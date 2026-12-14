@@ -12,7 +12,7 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 
-	"github.com/aallbrig/developer_town_interview/api/internal/httpapi"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/httpapi"
 )
 
 // ErrNoBearer is returned when a request has no bearer token.

@@ -4,7 +4,7 @@
 set -Eeuo pipefail
 shopt -s inherit_errexit
 
-readonly session=developer_town_interview
+readonly session=star-wars-ship-catalog
 readonly config=.tmuxinator/${session}.yml
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."

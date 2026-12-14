@@ -10,10 +10,10 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/aallbrig/developer_town_interview/api/internal/core"
-	"github.com/aallbrig/developer_town_interview/api/internal/sqlstore"
-	"github.com/aallbrig/developer_town_interview/api/internal/swapi"
-	"github.com/aallbrig/developer_town_interview/api/internal/wookieepedia"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/core"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/sqlstore"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/swapi"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/wookieepedia"
 )
 
 // Source yields raw SWAPI Starship records.

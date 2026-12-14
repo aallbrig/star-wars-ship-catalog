@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/aallbrig/developer_town_interview/api/internal/core"
-	"github.com/aallbrig/developer_town_interview/api/internal/wookieepedia"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/core"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/wookieepedia"
 )
 
 // affiliations holds each Starship's infobox "affiliation" field as Wookieepedia published it

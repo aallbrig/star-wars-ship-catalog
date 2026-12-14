@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/aallbrig/developer_town_interview/api/internal/core"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/core"
 )
 
 // ReplaceCatalog swaps the domain tables for starships in one transaction and records the counts

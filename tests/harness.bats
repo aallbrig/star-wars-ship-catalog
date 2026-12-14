@@ -18,7 +18,7 @@ setup() {
   run env -u TMUX TMUX_TMPDIR="${tmpdir}" bash scripts/dev_session.sh attach
   rm -rf "${tmpdir}"
   [[ "${status}" -eq 1 ]]
-  [[ "${output}" == *"No developer_town_interview session running"* ]]
+  [[ "${output}" == *"No star-wars-ship-catalog session running"* ]]
 }
 
 @test "dev_session.sh stop is a no-op when no session exists" {

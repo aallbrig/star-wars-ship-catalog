@@ -13,7 +13,7 @@ import (
 
 	_ "modernc.org/sqlite" // registers the pure-Go "sqlite" driver
 
-	"github.com/aallbrig/developer_town_interview/api/internal/core"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/core"
 )
 
 //go:embed schema.sql

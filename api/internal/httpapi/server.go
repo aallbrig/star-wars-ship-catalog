@@ -9,7 +9,7 @@ import (
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"github.com/aallbrig/developer_town_interview/api/internal/core"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/core"
 )
 
 // Server answers the generated StrictServerInterface from the domain Catalog.

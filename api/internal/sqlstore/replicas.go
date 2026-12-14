@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/aallbrig/developer_town_interview/api/internal/core"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/core"
 )
 
 var _ core.ReplicaRepository = (*Store)(nil)

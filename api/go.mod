@@ -1,4 +1,4 @@
-module github.com/aallbrig/developer_town_interview/api
+module github.com/aallbrig/star-wars-ship-catalog/api
 
 go 1.26.0
 
