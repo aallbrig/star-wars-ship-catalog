@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Starship } from "../../api/generated";
 import { ShipThumb } from "./ShipPicture";
-import { formatCompact, formatCount, formatMeasure, formatRange } from "./format";
+import { formatCompact, formatCount, formatLength, formatMeasure, formatRange } from "./format";
 import type { SortKey, Sorting } from "./catalogParams";
 
 // Phone rows show the first Factions (in the order each took the ship up) and a count of the rest.
@@ -81,7 +81,12 @@ export function StarshipTable({ starships, selectedId, onOpen, sorting, onSort }
               className={`numeric ${wide}`}
               {...sortable}
             />
-            <SortHeader by="length" label="Length (m)" className="numeric" {...sortable} />
+            <SortHeader
+              by="length"
+              label="Length (m)"
+              className={`numeric ${wide}`}
+              {...sortable}
+            />
             <SortHeader
               by="hyperdrive"
               label="Hyperdrive"
@@ -123,6 +128,10 @@ export function StarshipTable({ starships, selectedId, onOpen, sorting, onSort }
                         {s.starshipClass} · {s.manufacturers.map((m) => m.name).join(", ")}
                       </div>
                       <dl className="d-md-none row-stats small fw-normal mb-0">
+                        <div>
+                          <dt>Length</dt>
+                          <dd>{formatLength(s.lengthMeters)}</dd>
+                        </div>
                         <div>
                           <dt>Crew</dt>
                           <dd>{formatRange(s.crew)}</dd>
@@ -169,7 +178,7 @@ export function StarshipTable({ starships, selectedId, onOpen, sorting, onSort }
                 <td className={`numeric ${wide}`}>{formatRange(s.crew)}</td>
                 <td className={`numeric ${wide}`}>{formatRange(s.passengers)}</td>
                 <td className={`numeric ${wide}`}>{formatCount(s.costInCredits)}</td>
-                <td className="numeric">{formatMeasure(s.lengthMeters)}</td>
+                <td className={`numeric ${wide}`}>{formatMeasure(s.lengthMeters)}</td>
                 <td className={`numeric ${wide}`}>{formatMeasure(s.hyperdriveRating)}</td>
               </motion.tr>
             ))}

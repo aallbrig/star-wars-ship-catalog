@@ -12,6 +12,11 @@ export function formatMeasure(value: number | null): string {
   return value === null ? UNKNOWN : decimal.format(value);
 }
 
+// A length with its unit, for places without a "(m)" column header.
+export function formatLength(meters: number | null): string {
+  return meters === null ? UNKNOWN : `${decimal.format(meters)} m`;
+}
+
 export function formatRange(range: Range | null): string {
   if (range === null) {
     return UNKNOWN;
