@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it } from "vitest";
@@ -43,7 +43,14 @@ function serveCatalog() {
 function rowNames() {
   return within(screen.getByRole("table"))
     .getAllByRole("rowheader")
-    .map((cell) => cell.textContent);
+    .map((cell) => within(cell).getByRole("button").textContent);
+}
+
+// Rows leaving the table animate out, so wait for the settled list.
+async function expectRows(names: string[]) {
+  await waitFor(() => {
+    expect(rowNames()).toEqual(names);
+  });
 }
 
 afterEach(() => {
@@ -55,8 +62,8 @@ describe("StarshipsPage", () => {
     serveCatalog();
     renderWithStore(<StarshipsPage />);
 
-    await screen.findByText("Showing 3 of 3 Starships");
-    expect(rowNames()).toEqual(["Executor", "X-wing", "Star Destroyer"]);
+    await screen.findByRole("status", { name: "Showing 3 of 3 Starships" });
+    await expectRows(["Executor", "X-wing", "Star Destroyer"]);
     expect(screen.getByRole("combobox", { name: "Manufacturer" })).toHaveValue("");
   });
 
@@ -68,12 +75,12 @@ describe("StarshipsPage", () => {
     await screen.findByRole("option", { name: "Kuat Drive Yards (2)" });
 
     await user.selectOptions(select, "kuat-drive-yards");
-    await screen.findByText("Showing 2 of 3 Starships");
-    expect(rowNames()).toEqual(["Executor", "Star Destroyer"]);
+    await screen.findByRole("status", { name: "Showing 2 of 3 Starships" });
+    await expectRows(["Executor", "Star Destroyer"]);
     expect(window.location.search).toBe("?manufacturer=kuat-drive-yards");
 
     await user.selectOptions(select, "");
-    await screen.findByText("Showing 3 of 3 Starships");
+    await screen.findByRole("status", { name: "Showing 3 of 3 Starships" });
     expect(window.location.search).toBe("");
   });
 
@@ -82,8 +89,40 @@ describe("StarshipsPage", () => {
     serveCatalog();
     renderWithStore(<StarshipsPage />);
 
-    await screen.findByText("Showing 1 of 3 Starships");
-    expect(rowNames()).toEqual(["X-wing"]);
+    await screen.findByRole("status", { name: "Showing 1 of 3 Starships" });
+    await expectRows(["X-wing"]);
+  });
+
+  it("opens a Starship's detail sheet and filters by one of its Manufacturers", async () => {
+    serveCatalog();
+    const user = userEvent.setup();
+    renderWithStore(<StarshipsPage />);
+    await user.click(await screen.findByRole("button", { name: "Executor" }));
+
+    const sheet = await screen.findByRole("dialog", { name: "Executor" });
+    expect(window.location.search).toBe("?ship=15");
+    expect(within(sheet).getByText("34.37 m · 3 X-wings long")).toBeInTheDocument();
+
+    await user.click(within(sheet).getByRole("button", { name: "All by Kuat Drive Yards" }));
+    await screen.findByRole("status", { name: "Showing 2 of 3 Starships" });
+    expect(window.location.search).toBe("?manufacturer=kuat-drive-yards");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+  });
+
+  it("closes the sheet with Escape", async () => {
+    window.history.replaceState(null, "", "/?ship=12");
+    serveCatalog();
+    const user = userEvent.setup();
+    renderWithStore(<StarshipsPage />);
+    await screen.findByRole("dialog", { name: "X-wing" });
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(window.location.search).toBe("");
   });
 
   it("explains when the catalog cannot be loaded", async () => {
