@@ -61,6 +61,9 @@ func fakeWiki(t *testing.T) *httptest.Server {
 		case "/img/xwing.png":
 			w.Header().Set("Content-Type", "image/png")
 			_, _ = w.Write([]byte("\x89PNG fake"))
+		case "/img/script.svg":
+			w.Header().Set("Content-Type", "image/svg+xml")
+			_, _ = w.Write([]byte("<svg onload='alert(1)'/>"))
 		case "/img/html":
 			w.Header().Set("Content-Type", "text/html")
 			_, _ = w.Write([]byte("<html>"))
@@ -97,10 +100,11 @@ func TestFetchPagesKeepsWhatItCanGet(t *testing.T) {
 		picture.ContentType != "image/png" || string(picture.Data) != "\x89PNG fake" {
 		t.Errorf("picture = %+v, %v", picture, err)
 	}
-	for _, p := range []wookieepedia.Page{pages[0], {Title: "No image"}} {
+	svg := wookieepedia.Page{Title: "SVG", ImageURL: srv.URL + "/img/script.svg"}
+	for _, p := range []wookieepedia.Page{pages[0], {Title: "No image"}, svg} {
 		_, err = c.FetchPicture(t.Context(), p)
 		if !errors.Is(err, wookieepedia.ErrResponse) {
-			t.Errorf("%s: err = %v, want ErrResponse (HTML, or no image at all)", p.Title, err)
+			t.Errorf("%s: err = %v, want ErrResponse (HTML, SVG, or no image)", p.Title, err)
 		}
 	}
 }

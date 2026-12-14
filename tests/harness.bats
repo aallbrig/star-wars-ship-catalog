@@ -99,3 +99,30 @@ setup() {
   rm -f "${doc}"
   [[ "${status}" -ne 0 ]]
 }
+
+@test "secrets.sh writes fresh sign-in secrets once and keeps them after" {
+  local dir
+  dir=$(mktemp -d)
+  run scripts/secrets.sh "${dir}/.env"
+  [[ "${status}" -eq 0 ]]
+  grep -Eq '^OAUTH2_CLIENT_SECRET=[0-9a-f]{48}$' "${dir}/.env"
+  grep -Eq '^OAUTH2_PROXY_COOKIE_SECRET=[0-9a-f]{32}$' "${dir}/.env"
+  local mode first again
+  mode=$(stat -c %a "${dir}/.env")
+  [[ "${mode}" == "600" ]]
+  first=$(< "${dir}/.env")
+  run scripts/secrets.sh "${dir}/.env"
+  again=$(< "${dir}/.env")
+  [[ "${again}" == "${first}" ]]
+  rm -rf "${dir}"
+}
+
+@test "the gateway's CSP allows the Dex login page's inline script by its current hash" {
+  local hash
+  hash=$(python3 -c '
+import base64, hashlib, re, sys
+page = open("deploy/dex/templates/password.html").read()
+script = re.search(r"<script[^>]*>(.*?)</script>", page, re.S).group(1)
+print(base64.b64encode(hashlib.sha256(script.encode()).digest()).decode())')
+  grep -q "'sha256-${hash}'" deploy/gateway/nginx.conf
+}

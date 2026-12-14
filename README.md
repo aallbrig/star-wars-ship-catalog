@@ -10,7 +10,7 @@ You need Docker (with Compose) and [Task](https://taskfile.dev). `task doctor` c
 on Linux, macOS or Windows, and `task install` installs what it can.
 
 ```sh
-task up        # or: docker compose up --build
+task up        # or: scripts/secrets.sh && docker compose up --build
 ```
 
 Open <http://localhost:8080> and sign in as **luke@rebellion.example** / **usetheforce**.
@@ -78,6 +78,19 @@ flowchart LR
 
 Decisions and their reasons are in [docs/adr](docs/adr); domain terms in
 [GLOSSARY.md](GLOSSARY.md).
+
+## Security
+
+- **One door.** Only the gateway listens on the host. Every page and API call needs a session
+  (oauth2-proxy, `auth_request`), and the API still verifies the forwarded ID token's signature,
+  issuer, audience and expiry itself. Sign-in returns only to paths on this site.
+- **No committed secrets.** `task up` writes this machine's own OAuth client secret and session
+  cookie key to `.env` (gitignored, mode 600); gitleaks guards every commit.
+- **Locked-down responses.** Pages get a strict Content-Security-Policy (this origin's scripts
+  only); API responses are sandboxed with `default-src 'none'`, and pictures are kept only in
+  raster formats, so nothing the catalog stores can run as a page.
+- **Accepted for a local demo.** Plain HTTP (the cookie is not `Secure`), and a published demo
+  password. A real deployment would add TLS, `OAUTH2_PROXY_COOKIE_SECURE=true` and real users.
 
 ## Develop
 
