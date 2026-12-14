@@ -1,0 +1,45 @@
+-- Raw payloads exactly as the source published them, then our domain, mapped from them.
+CREATE TABLE IF NOT EXISTS ingest_runs (
+  id            INTEGER PRIMARY KEY,
+  source        TEXT    NOT NULL,
+  started_at    TEXT    NOT NULL,
+  finished_at   TEXT,
+  records       INTEGER NOT NULL DEFAULT 0,
+  starships     INTEGER NOT NULL DEFAULT 0,
+  manufacturers INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS raw_starships (
+  uid     TEXT    PRIMARY KEY,
+  payload TEXT    NOT NULL CHECK (json_valid(payload)),
+  run_id  INTEGER NOT NULL REFERENCES ingest_runs (id)
+);
+
+CREATE TABLE IF NOT EXISTS manufacturers (
+  id   TEXT PRIMARY KEY,
+  name TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS starships (
+  id                  TEXT PRIMARY KEY,
+  name                TEXT NOT NULL,
+  model               TEXT NOT NULL,
+  class               TEXT NOT NULL,
+  manufacturer_credit TEXT NOT NULL,
+  crew_min            INTEGER,
+  crew_max            INTEGER,
+  passengers_min      INTEGER,
+  passengers_max      INTEGER,
+  cost_in_credits     INTEGER,
+  length_meters       REAL,
+  hyperdrive_rating   REAL,
+  CHECK ((crew_min IS NULL) = (crew_max IS NULL)),
+  CHECK ((passengers_min IS NULL) = (passengers_max IS NULL))
+);
+
+CREATE TABLE IF NOT EXISTS starship_manufacturers (
+  starship_id     TEXT    NOT NULL REFERENCES starships (id) ON DELETE CASCADE,
+  manufacturer_id TEXT    NOT NULL REFERENCES manufacturers (id),
+  position        INTEGER NOT NULL,
+  PRIMARY KEY (starship_id, manufacturer_id)
+);

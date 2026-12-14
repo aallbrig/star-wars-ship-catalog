@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 )
 
 // DefaultBaseURL is the public swapi.tech API.
@@ -101,4 +102,20 @@ func DecodeSnapshot(r io.Reader) ([]Record, error) {
 	}
 
 	return records, nil
+}
+
+// SnapshotFile serves records from a saved list response on disk, as a stand-in for the API.
+type SnapshotFile struct {
+	Path string
+}
+
+// FetchRecords reads the snapshot.
+func (s SnapshotFile) FetchRecords(context.Context) ([]Record, error) {
+	f, err := os.Open(s.Path)
+	if err != nil {
+		return nil, fmt.Errorf("open snapshot: %w", err)
+	}
+	defer func() { _ = f.Close() }()
+
+	return DecodeSnapshot(f)
 }
