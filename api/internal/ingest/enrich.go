@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/aallbrig/developer_town_interview/api/internal/replicas"
-	"github.com/aallbrig/developer_town_interview/api/internal/sqlstore"
-	"github.com/aallbrig/developer_town_interview/api/internal/wookieepedia"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/replicas"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/sqlstore"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/wookieepedia"
 )
 
 // Wiki is Wookieepedia: each Starship's article and the picture it leads with. Fetching pages may

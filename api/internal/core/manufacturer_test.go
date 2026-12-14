@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/aallbrig/developer_town_interview/api/internal/core"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/core"
 )
 
 func names(ms []core.Manufacturer) []string {

@@ -8,7 +8,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/aallbrig/developer_town_interview/api/internal/swapi"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/swapi"
 )
 
 func TestFetchRecordsServesSnapshot(t *testing.T) {

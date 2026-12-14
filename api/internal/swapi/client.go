@@ -9,7 +9,7 @@ import (
 	"net/url"
 	"os"
 
-	"github.com/aallbrig/developer_town_interview/api/internal/fetch"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/fetch"
 )
 
 // DefaultBaseURL is the public swapi.tech API.

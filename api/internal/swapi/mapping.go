@@ -8,7 +8,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/aallbrig/developer_town_interview/api/internal/core"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/core"
 )
 
 // ErrValue is returned when a SWAPI value cannot be read as the type the domain expects.

@@ -11,7 +11,7 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/aallbrig/developer_town_interview/api/internal/fetch"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/fetch"
 )
 
 // Source is where one Starship's replica is published, and its credit.

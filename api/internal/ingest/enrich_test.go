@@ -6,10 +6,10 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/aallbrig/developer_town_interview/api/internal/core"
-	"github.com/aallbrig/developer_town_interview/api/internal/ingest"
-	"github.com/aallbrig/developer_town_interview/api/internal/replicas"
-	"github.com/aallbrig/developer_town_interview/api/internal/wookieepedia"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/core"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/ingest"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/replicas"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/wookieepedia"
 )
 
 var errFlaky = errors.New("flaky")

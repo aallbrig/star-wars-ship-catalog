@@ -6,8 +6,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/aallbrig/developer_town_interview/api/internal/core"
-	"github.com/aallbrig/developer_town_interview/api/internal/sqlstore"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/core"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/sqlstore"
 )
 
 func openTemp(t *testing.T) (*sqlstore.Store, string) {

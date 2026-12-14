@@ -12,10 +12,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aallbrig/developer_town_interview/api/internal/core"
-	"github.com/aallbrig/developer_town_interview/api/internal/httpapi"
-	"github.com/aallbrig/developer_town_interview/api/internal/memstore"
-	"github.com/aallbrig/developer_town_interview/api/internal/swapi"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/core"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/httpapi"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/memstore"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/swapi"
 )
 
 var errNoUser = httpapi.ErrUnauthenticated

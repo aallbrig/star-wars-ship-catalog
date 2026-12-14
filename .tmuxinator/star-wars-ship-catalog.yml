@@ -1,7 +1,7 @@
 ---
 # yaml-language-server: $schema=https://json.schemastore.org/tmuxinator.json
 
-name: developer_town_interview
+name: star-wars-ship-catalog
 root: .
 enable_pane_titles: true
 windows:

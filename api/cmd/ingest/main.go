@@ -15,11 +15,11 @@ import (
 	"os"
 	"time"
 
-	"github.com/aallbrig/developer_town_interview/api/internal/ingest"
-	"github.com/aallbrig/developer_town_interview/api/internal/replicas"
-	"github.com/aallbrig/developer_town_interview/api/internal/sqlstore"
-	"github.com/aallbrig/developer_town_interview/api/internal/swapi"
-	"github.com/aallbrig/developer_town_interview/api/internal/wookieepedia"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/ingest"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/replicas"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/sqlstore"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/swapi"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/wookieepedia"
 )
 
 const (

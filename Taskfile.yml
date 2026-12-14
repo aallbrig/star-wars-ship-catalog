@@ -5,7 +5,7 @@ version: '3'
 
 # build and site:* arrive with the app code they drive; only tasks with something to run exist.
 vars:
-  SESSION: developer_town_interview
+  SESSION: star-wars-ship-catalog
   SHELL_FILES:
     sh: git ls-files '*.sh' '*.bats' | tr '\n' ' '
 

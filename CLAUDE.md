@@ -1,4 +1,4 @@
-# developer_town_interview
+# star-wars-ship-catalog
 
 Take-home: an authenticated web app listing SWAPI (swapi.tech) Starships in a `<table>`,
 filterable by Manufacturer via a `<select>`. Go API + React/TypeScript (Vite, Redux Toolkit,
@@ -21,7 +21,7 @@ secrets, no personal details, no verbatim copy of the take-home prompt, no names
 
 ### Issue tracker
 
-Issues and specs live in GitHub Issues on `aallbrig/developer_town_interview`, via `gh`. See `docs/agents/issue-tracker.md`.
+Issues and specs live in GitHub Issues on `aallbrig/star-wars-ship-catalog`, via `gh`. See `docs/agents/issue-tracker.md`.
 
 ### Domain docs
 

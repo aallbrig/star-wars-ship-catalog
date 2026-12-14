@@ -14,8 +14,8 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/go-jose/go-jose/v4"
 
-	"github.com/aallbrig/developer_town_interview/api/internal/httpapi"
-	"github.com/aallbrig/developer_town_interview/api/internal/oidcauth"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/httpapi"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/oidcauth"
 )
 
 const (

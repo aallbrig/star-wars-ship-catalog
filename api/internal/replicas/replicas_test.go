@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aallbrig/developer_town_interview/api/internal/replicas"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/replicas"
 )
 
 func TestSourcesAreCredited(t *testing.T) {

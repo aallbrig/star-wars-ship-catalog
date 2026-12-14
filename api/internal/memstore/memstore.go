@@ -5,7 +5,7 @@ import (
 	"context"
 	"slices"
 
-	"github.com/aallbrig/developer_town_interview/api/internal/core"
+	"github.com/aallbrig/star-wars-ship-catalog/api/internal/core"
 )
 
 // Store holds Starships in memory.
