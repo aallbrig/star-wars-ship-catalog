@@ -33,14 +33,3 @@ type Starship struct {
 	// Replica is nil when no 3D model of the Starship is known.
 	Replica *Replica
 }
-
-// BuiltBy reports whether id is one of the Starship's Manufacturers.
-func (s Starship) BuiltBy(id ManufacturerID) bool {
-	for _, m := range s.Manufacturers {
-		if m.ID == id {
-			return true
-		}
-	}
-
-	return false
-}

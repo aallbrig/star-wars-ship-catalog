@@ -23,6 +23,20 @@ the Starship's encyclopedia entry. A Starship can have several. A craft a Factio
 captured is not that Faction's.
 _Avoid_: Affiliation (the encyclopedia's raw list, which names many minor groups), side, team
 
+**Type**:
+A broad kind of Starship (Starfighter, Transport, Yacht, Cruiser, Capital ship) that groups the
+encyclopedia's many fine-grained classes. A class no Type lists is Other.
+_Avoid_: Class (the source's own fine-grained label), role, category
+
+**Size**:
+A band of Starship lengths, from under 20 m to over 10 km. A Starship of unknown length has none.
+_Avoid_: Scale (the to-scale comparison against the fleet)
+
+**Facet**:
+One way of narrowing the catalog (Type, Size, Faction, Manufacturer) and its options, each
+counted against the reader's other choices.
+_Avoid_: Category, dimension
+
 **Picture**:
 A published image of a Starship, credited to the article it comes from.
 _Avoid_: Image, photo, thumbnail (a thumbnail is just a small Picture)

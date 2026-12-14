@@ -4,7 +4,8 @@ info:
   title: Starship Catalog API
   version: 0.1.0
   description: >-
-    Starships ingested from swapi.tech and mapped into our own domain, narrowed by Manufacturer.
+    Starships ingested from swapi.tech and mapped into our own domain, searched, narrowed by
+    Manufacturer, Faction, Type and Size, and sorted.
     Every operation except the health check requires an authenticated user; the gateway
     authenticates the browser session and forwards the user's ID token as a bearer token.
   license:
@@ -27,8 +28,18 @@ paths:
     get:
       operationId: listStarships
       tags: [starships]
-      summary: List Starships, optionally narrowed by Manufacturer and Faction
+      summary: List Starships, searched, narrowed and sorted
+      description: >-
+        Every parameter is optional and they combine. The response also counts, for each
+        facet, how many Starships each option would leave given the other parameters.
       parameters:
+        - name: q
+          in: query
+          required: false
+          description: Text in the Starship's name or model, case ignored.
+          schema:
+            type: string
+            maxLength: 60
         - name: manufacturer
           in: query
           required: false
@@ -38,14 +49,43 @@ paths:
         - name: faction
           in: query
           required: false
-          description: A Faction id; omit it for every Faction. Combines with manufacturer.
+          description: A Faction id; omit it for every Faction.
           schema:
             $ref: '#/components/schemas/FactionId'
+        - name: type
+          in: query
+          required: false
+          description: A Type, grouping Starship classes.
+          schema:
+            type: string
+            enum: [starfighter, transport, yacht, cruiser, capital-ship, other]
+        - name: size
+          in: query
+          required: false
+          description: A band of lengths.
+          schema:
+            type: string
+            enum: [under-20m, 20m-100m, 100m-1km, 1km-10km, over-10km]
+        - name: sort
+          in: query
+          required: false
+          description: What to order by; length when omitted. Unknown values go last.
+          schema:
+            type: string
+            enum: [length, name, crew, passengers, cost, hyperdrive]
+            default: length
+        - name: order
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: asc
       responses:
         '200':
           description: >-
-            The matching Starships, smallest first (by length; unknown lengths last, then by
-            name).
+            The matching Starships in the requested order (ties by length, then name), and
+            the facet counts.
           content:
             application/json:
               schema:
@@ -126,38 +166,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
-  /factions:
-    get:
-      operationId: listFactions
-      tags: [starships]
-      summary: List every Faction that flew at least one Starship
-      responses:
-        '200':
-          description: Factions, most Starships first.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/FactionList'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '500':
-          $ref: '#/components/responses/InternalError'
-  /manufacturers:
-    get:
-      operationId: listManufacturers
-      tags: [starships]
-      summary: List every Manufacturer credited with at least one Starship
-      responses:
-        '200':
-          description: Manufacturers ordered by name.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ManufacturerList'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '500':
-          $ref: '#/components/responses/InternalError'
   /me:
     get:
       operationId: getCurrentUser
@@ -200,7 +208,7 @@ components:
       description: The OIDC ID token issued by Dex, forwarded by the gateway.
   responses:
     BadRequest:
-      description: The request is malformed, e.g. an unknown Manufacturer id.
+      description: The request is malformed, e.g. an option no Starship has.
       content:
         application/problem+json:
           schema:
@@ -229,40 +237,11 @@ components:
       description: Stable slug identifying one Manufacturer.
       pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
       example: kuat-drive-yards
-    Manufacturer:
-      type: object
-      description: One company credited with building Starships.
-      required: [id, name, starshipCount]
-      properties:
-        id:
-          $ref: '#/components/schemas/ManufacturerId'
-        name:
-          type: string
-          example: Kuat Drive Yards
-        starshipCount:
-          type: integer
-          format: int32
-          minimum: 1
     FactionId:
       type: string
       description: Stable slug identifying one Faction.
       pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
       example: galactic-empire
-    Faction:
-      type: object
-      description: >-
-        A major power that flew Starships, read from each Starship's Wookieepedia article.
-      required: [id, name, starshipCount]
-      properties:
-        id:
-          $ref: '#/components/schemas/FactionId'
-        name:
-          type: string
-          example: Galactic Empire
-        starshipCount:
-          type: integer
-          format: int32
-          minimum: 1
     FactionRef:
       type: object
       required: [id, name]
@@ -271,14 +250,6 @@ components:
           $ref: '#/components/schemas/FactionId'
         name:
           type: string
-    FactionList:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/Faction'
     ManufacturerRef:
       type: object
       required: [id, name]
@@ -287,14 +258,6 @@ components:
           $ref: '#/components/schemas/ManufacturerId'
         name:
           type: string
-    ManufacturerList:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/Manufacturer'
     Range:
       type: object
       description: >-
@@ -427,10 +390,53 @@ components:
           type: string
           format: uri
           example: https://starwars.fandom.com/wiki/T-65_X-wing_starfighter
+    Option:
+      type: object
+      description: >-
+        One choice in a facet and how many Starships it would leave given the request's other
+        parameters (zero when choosing it would empty the list).
+      required: [id, name, starshipCount]
+      properties:
+        id:
+          type: string
+          pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+          example: kuat-drive-yards
+        name:
+          type: string
+          example: Kuat Drive Yards
+        starshipCount:
+          type: integer
+          format: int32
+          minimum: 0
+    Facets:
+      type: object
+      description: >-
+        Every option of each facet. Types and sizes run smallest ships first, factions most
+        Starships first, manufacturers by name.
+      required: [type, size, faction, manufacturer]
+      properties:
+        type:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        size:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        faction:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        manufacturer:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
     StarshipList:
       type: object
-      required: [items, total]
+      required: [items, total, facets]
       properties:
+        facets:
+          $ref: '#/components/schemas/Facets'
         items:
           type: array
           items:

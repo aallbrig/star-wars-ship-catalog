@@ -2,6 +2,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Starship } from "../../api/generated";
 import { ShipThumb } from "./ShipPicture";
 import { formatCompact, formatCount, formatMeasure, formatRange } from "./format";
+import type { SortKey, Sorting } from "./catalogParams";
 
 // Phone rows show the first Factions (in the order each took the ship up) and a count of the rest.
 const VISIBLE_FACTIONS = 2;
@@ -10,18 +11,54 @@ interface Props {
   starships: readonly Starship[];
   selectedId: string;
   onOpen: (starship: Starship) => void;
+  sorting: Sorting;
+  onSort: (by: SortKey) => void;
 }
 
 const wide = "d-none d-md-table-cell";
 
-export function StarshipTable({ starships, selectedId, onOpen }: Props) {
+interface HeaderProps {
+  by: SortKey;
+  label: string;
+  className: string;
+  sorting: Sorting;
+  onSort: (by: SortKey) => void;
+}
+
+// A column header that sorts by its column; aria-sort tells assistive tech the current order.
+function SortHeader({ by, label, className, sorting, onSort }: HeaderProps) {
+  const active = sorting.by === by;
+  return (
+    <th
+      scope="col"
+      className={className}
+      aria-sort={active ? (sorting.descending ? "descending" : "ascending") : undefined}
+    >
+      <button
+        type="button"
+        className="sort-header"
+        onClick={() => {
+          onSort(by);
+        }}
+      >
+        {label}
+        <span aria-hidden="true" className={active ? "sort-arrow" : "sort-arrow invisible"}>
+          {active && sorting.descending ? "▼" : "▲"}
+        </span>
+      </button>
+    </th>
+  );
+}
+
+export function StarshipTable({ starships, selectedId, onOpen, sorting, onSort }: Props) {
   const reduceMotion = useReducedMotion() === true;
+  const sortable = { sorting, onSort };
   return (
     <div className="table-responsive shadow-sm rounded bg-body">
       <table className="table table-hover align-middle mb-0 starship-table">
         <thead className="table-dark">
           <tr>
-            <th scope="col">Name</th>
+            <SortHeader by="name" label="Name" className="" {...sortable} />
             <th scope="col" className={wide}>
               Model
             </th>
@@ -31,21 +68,26 @@ export function StarshipTable({ starships, selectedId, onOpen }: Props) {
             <th scope="col" className={wide}>
               Manufacturer
             </th>
-            <th scope="col" className={`numeric ${wide}`}>
-              Crew
-            </th>
-            <th scope="col" className={`numeric ${wide}`}>
-              Passengers
-            </th>
-            <th scope="col" className={`numeric ${wide}`}>
-              Cost (credits)
-            </th>
-            <th scope="col" className="numeric">
-              Length (m)
-            </th>
-            <th scope="col" className={`numeric ${wide}`}>
-              Hyperdrive
-            </th>
+            <SortHeader by="crew" label="Crew" className={`numeric ${wide}`} {...sortable} />
+            <SortHeader
+              by="passengers"
+              label="Passengers"
+              className={`numeric ${wide}`}
+              {...sortable}
+            />
+            <SortHeader
+              by="cost"
+              label="Cost (credits)"
+              className={`numeric ${wide}`}
+              {...sortable}
+            />
+            <SortHeader by="length" label="Length (m)" className="numeric" {...sortable} />
+            <SortHeader
+              by="hyperdrive"
+              label="Hyperdrive"
+              className={`numeric ${wide}`}
+              {...sortable}
+            />
           </tr>
         </thead>
         <tbody>

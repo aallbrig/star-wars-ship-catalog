@@ -1,8 +1,8 @@
 # Starship Catalog
 
-Sign in, browse every Starship from the [Star Wars API](https://swapi.tech) in a table, smallest
-first, narrow it by Manufacturer and by Faction, and open any ship to see its picture, specs and
-size against the fleet.
+Sign in, browse every Starship from the [Star Wars API](https://swapi.tech) in a table, search it
+by name or model, narrow it by Type, Size, Faction and Manufacturer, sort it by any measure, and
+open any ship to see its picture, specs and size against the fleet.
 
 ## Run it
 
@@ -51,6 +51,10 @@ flowchart LR
 - **One contract, both sides.** `contract/openapi.yaml` is validated against the official
   OpenAPI JSON Schema, generates the Go server and the typed React hooks, and a gate fails if
   generated code drifts. The API also validates requests against it.
+- **Facets that count.** Every listing comes back with each Facet's options counted against the
+  other choices, so a reader sees "Incom Corporation (0)" before picking it; options that would
+  empty the list are disabled. SWAPI's 23 classes become five Types and lengths five Sizes, so
+  each option narrows to a handful of ships rather than one. Everything lives in the URL.
 - **Factions from Wookieepedia.** SWAPI's Manufacturers mostly built one ship each, so they
   make a weak filter. Ingest also lands each ship's Wookieepedia article untouched and maps its
   infobox affiliations onto ten major Factions (Empire, Rebel Alliance, Republic, Separatists,

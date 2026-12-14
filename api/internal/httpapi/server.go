@@ -56,24 +56,21 @@ func problem(status int, title, detail string) Problem {
 func (s Server) ListStarships(
 	ctx context.Context, request ListStarshipsRequestObject,
 ) (ListStarshipsResponseObject, error) {
-	var filter core.Filter
-	if request.Params.Manufacturer != nil {
-		filter.Manufacturer = core.ManufacturerID(*request.Params.Manufacturer)
-	}
-	if request.Params.Faction != nil {
-		filter.Faction = core.FactionID(*request.Params.Faction)
-	}
-	page, err := s.catalog.Starships(ctx, filter)
+	params := request.Params
+	filter := core.Filter{Query: deref(params.Q), Choice: map[core.Facet]string{
+		core.ByManufacturer: deref(params.Manufacturer),
+		core.ByFaction:      deref(params.Faction),
+		core.ByType:         string(deref(params.Type)),
+		core.BySize:         string(deref(params.Size)),
+	}}
+	order := core.Order{By: core.SortKey(deref(params.Sort)), Descending: deref(params.Order) == Desc}
+	page, err := s.catalog.Starships(ctx, filter, order)
+	var unknown core.UnknownOptionError
 	switch {
-	case errors.Is(err, core.ErrUnknownManufacturer):
+	case errors.As(err, &unknown):
 		return ListStarships400ApplicationProblemPlusJSONResponse{
-			BadRequestApplicationProblemPlusJSONResponse(problem(http.StatusBadRequest, "Unknown manufacturer",
-				"No Starship credits "+string(filter.Manufacturer)+".")),
-		}, nil
-	case errors.Is(err, core.ErrUnknownFaction):
-		return ListStarships400ApplicationProblemPlusJSONResponse{
-			BadRequestApplicationProblemPlusJSONResponse(problem(http.StatusBadRequest, "Unknown faction",
-				"No Starship was flown by "+string(filter.Faction)+".")),
+			BadRequestApplicationProblemPlusJSONResponse(problem(http.StatusBadRequest, "Unknown "+string(unknown.Facet),
+				"No Starship has "+string(unknown.Facet)+" "+unknown.ID+".")),
 		}, nil
 	case err != nil:
 		return ListStarships500ApplicationProblemPlusJSONResponse{
@@ -85,7 +82,33 @@ func (s Server) ListStarships(
 		items = append(items, toStarship(st))
 	}
 
-	return ListStarships200JSONResponse{Items: items, Total: int32(page.Total)}, nil //nolint:gosec // 36 rows
+	return ListStarships200JSONResponse{
+		Items: items,
+		Total: int32(page.Total), //nolint:gosec // 36 rows
+		Facets: Facets{
+			Type:         toOptions(page.Facets[core.ByType]),
+			Size:         toOptions(page.Facets[core.BySize]),
+			Faction:      toOptions(page.Facets[core.ByFaction]),
+			Manufacturer: toOptions(page.Facets[core.ByManufacturer]),
+		},
+	}, nil
+}
+
+func deref[T ~string](v *T) T {
+	if v == nil {
+		return ""
+	}
+
+	return *v
+}
+
+func toOptions(options []core.Option) []Option {
+	out := make([]Option, 0, len(options))
+	for _, o := range options {
+		out = append(out, Option{Id: o.ID, Name: o.Name, StarshipCount: int32(o.StarshipCount)}) //nolint:gosec // small
+	}
+
+	return out
 }
 
 // GetStarshipPicture implements GET /starships/{id}/picture.
@@ -139,44 +162,6 @@ func (s Server) GetStarshipReplica(
 		Headers:       GetStarshipReplica200ResponseHeaders{CacheControl: &cache},
 		ContentLength: int64(len(data)),
 	}, nil
-}
-
-// ListFactions implements GET /factions.
-func (s Server) ListFactions(ctx context.Context, _ ListFactionsRequestObject) (ListFactionsResponseObject, error) {
-	summaries, err := s.catalog.Factions(ctx)
-	if err != nil {
-		return ListFactions500ApplicationProblemPlusJSONResponse{
-			InternalErrorApplicationProblemPlusJSONResponse(s.internalError(ctx, "listFactions", err)),
-		}, nil
-	}
-	items := make([]Faction, 0, len(summaries))
-	for _, f := range summaries {
-		items = append(items, Faction{
-			Id: string(f.ID), Name: f.Name, StarshipCount: int32(f.StarshipCount), //nolint:gosec // small
-		})
-	}
-
-	return ListFactions200JSONResponse{Items: items}, nil
-}
-
-// ListManufacturers implements GET /manufacturers.
-func (s Server) ListManufacturers(
-	ctx context.Context, _ ListManufacturersRequestObject,
-) (ListManufacturersResponseObject, error) {
-	summaries, err := s.catalog.Manufacturers(ctx)
-	if err != nil {
-		return ListManufacturers500ApplicationProblemPlusJSONResponse{
-			InternalErrorApplicationProblemPlusJSONResponse(s.internalError(ctx, "listManufacturers", err)),
-		}, nil
-	}
-	items := make([]Manufacturer, 0, len(summaries))
-	for _, m := range summaries {
-		items = append(items, Manufacturer{
-			Id: string(m.ID), Name: m.Name, StarshipCount: int32(m.StarshipCount), //nolint:gosec // small
-		})
-	}
-
-	return ListManufacturers200JSONResponse{Items: items}, nil
 }
 
 // GetCurrentUser implements GET /me from the user the authentication middleware attached.

@@ -172,18 +172,9 @@ func TestListStarshipsRejectsBadInput(t *testing.T) {
 	}
 }
 
-func TestListManufacturers(t *testing.T) {
-	t.Parallel()
-	resp, body := serve(t, snapshotRepo(t), luke, "/api/manufacturers")
-	expect(t, resp, http.StatusOK, "application/json")
-	if list := decode[httpapi.ManufacturerList](t, body); len(list.Items) != 26 {
-		t.Errorf("manufacturers = %d, want 26", len(list.Items))
-	}
-}
-
 func TestProtectedRoutesRequireAUser(t *testing.T) {
 	t.Parallel()
-	for _, target := range []string{"/api/starships", "/api/manufacturers", "/api/me", "/api/nope"} {
+	for _, target := range []string{"/api/starships", "/api/me", "/api/nope"} {
 		t.Run(target, func(t *testing.T) {
 			t.Parallel()
 			resp, _ := serve(t, snapshotRepo(t), rejectAll{}, target)
@@ -219,9 +210,8 @@ func TestUnknownRouteIsJSON404(t *testing.T) {
 func TestStoreFailures(t *testing.T) {
 	t.Parallel()
 	cases := map[string]int{
-		"/api/starships":     http.StatusInternalServerError,
-		"/api/manufacturers": http.StatusInternalServerError,
-		"/api/health":        http.StatusServiceUnavailable,
+		"/api/starships": http.StatusInternalServerError,
+		"/api/health":    http.StatusServiceUnavailable,
 	}
 	for target, status := range cases {
 		t.Run(target, func(t *testing.T) {
@@ -292,17 +282,37 @@ type withReplica struct {
 
 func (withReplica) ReplicaFile(context.Context, string) ([]byte, error) { return []byte("glTF"), nil }
 
-func TestFactions(t *testing.T) {
+func TestListStarshipsFacets(t *testing.T) {
 	t.Parallel()
-	resp, body := serve(t, snapshotRepo(t), luke, "/api/factions")
-	expect(t, resp, http.StatusOK, "application/json")
-	if list := decode[httpapi.FactionList](t, body); len(list.Items) != 0 {
-		t.Errorf("snapshot without articles has factions: %+v", list.Items)
+	_, body := serve(t, snapshotRepo(t), luke, "/api/starships?type=starfighter")
+	list := decode[httpapi.StarshipList](t, body)
+	if len(list.Items) != 11 || len(list.Facets.Manufacturer) != 26 || len(list.Facets.Faction) != 0 {
+		t.Errorf("items = %d, manufacturers = %d, factions = %+v",
+			len(list.Items), len(list.Facets.Manufacturer), list.Facets.Faction)
 	}
-	resp, _ = serve(t, snapshotRepo(t), luke, "/api/starships?faction=galactic-empire")
-	expect(t, resp, http.StatusBadRequest, "application/problem+json")
-	resp, _ = serve(t, snapshotRepo(t), luke, "/api/starships?faction=Not_A_Slug")
-	expect(t, resp, http.StatusBadRequest, "application/problem+json")
+	for _, o := range list.Facets.Size {
+		if o.Id == "over-10km" && o.StarshipCount != 0 {
+			t.Errorf("a starfighter over 10 km: %+v", o)
+		}
+	}
+	for _, target := range []string{
+		"/api/starships?faction=galactic-empire", // a snapshot without articles has no factions
+		"/api/starships?faction=Not_A_Slug",
+		"/api/starships?type=walker",
+		"/api/starships?sort=mass",
+	} {
+		resp, _ := serve(t, snapshotRepo(t), luke, target)
+		expect(t, resp, http.StatusBadRequest, "application/problem+json")
+	}
+}
+
+func TestListStarshipsSearchAndSort(t *testing.T) {
+	t.Parallel()
+	_, body := serve(t, snapshotRepo(t), luke, "/api/starships?q=x-wing&sort=name&order=desc")
+	list := decode[httpapi.StarshipList](t, body)
+	if len(list.Items) != 1 || list.Items[0].Name != "X-wing" {
+		t.Errorf("items = %+v", list.Items)
+	}
 }
 
 func TestListStarshipsSmallestFirst(t *testing.T) {

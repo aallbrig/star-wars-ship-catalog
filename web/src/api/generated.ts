@@ -10,8 +10,13 @@ const injectedRtkApi = api
         query: (queryArg) => ({
           url: `/starships`,
           params: {
+            q: queryArg.q,
             manufacturer: queryArg.manufacturer,
             faction: queryArg.faction,
+            type: queryArg["type"],
+            size: queryArg.size,
+            sort: queryArg.sort,
+            order: queryArg.order,
           },
         }),
         providesTags: ["starships"],
@@ -22,14 +27,6 @@ const injectedRtkApi = api
       }),
       getStarshipReplica: build.query<GetStarshipReplicaApiResponse, GetStarshipReplicaApiArg>({
         query: (queryArg) => ({ url: `/starships/${queryArg.id}/replica` }),
-        providesTags: ["starships"],
-      }),
-      listFactions: build.query<ListFactionsApiResponse, ListFactionsApiArg>({
-        query: () => ({ url: `/factions` }),
-        providesTags: ["starships"],
-      }),
-      listManufacturers: build.query<ListManufacturersApiResponse, ListManufacturersApiArg>({
-        query: () => ({ url: `/manufacturers` }),
         providesTags: ["starships"],
       }),
       getCurrentUser: build.query<GetCurrentUserApiResponse, GetCurrentUserApiArg>({
@@ -45,12 +42,21 @@ const injectedRtkApi = api
   });
 export { injectedRtkApi as catalogApi };
 export type ListStarshipsApiResponse =
-  /** status 200 The matching Starships, smallest first (by length; unknown lengths last, then by name). */ StarshipList;
+  /** status 200 The matching Starships in the requested order (ties by length, then name), and the facet counts. */ StarshipList;
 export type ListStarshipsApiArg = {
+  /** Text in the Starship's name or model, case ignored. */
+  q?: string;
   /** A Manufacturer id; omit it for every Manufacturer. */
   manufacturer?: ManufacturerId;
-  /** A Faction id; omit it for every Faction. Combines with manufacturer. */
+  /** A Faction id; omit it for every Faction. */
   faction?: FactionId;
+  /** A Type, grouping Starship classes. */
+  type?: "starfighter" | "transport" | "yacht" | "cruiser" | "capital-ship" | "other";
+  /** A band of lengths. */
+  size?: "under-20m" | "20m-100m" | "100m-1km" | "1km-10km" | "over-10km";
+  /** What to order by; length when omitted. Unknown values go last. */
+  sort?: "length" | "name" | "crew" | "passengers" | "cost" | "hyperdrive";
+  order?: "asc" | "desc";
 };
 export type GetStarshipPictureApiResponse =
   /** status 200 The picture, credited on the Starship's picture.creditUrl. */ Blob;
@@ -64,17 +70,23 @@ export type GetStarshipReplicaApiArg = {
   /** The Starship's id. */
   id: string;
 };
-export type ListFactionsApiResponse = /** status 200 Factions, most Starships first. */ FactionList;
-export type ListFactionsApiArg = void;
-export type ListManufacturersApiResponse =
-  /** status 200 Manufacturers ordered by name. */ ManufacturerList;
-export type ListManufacturersApiArg = void;
 export type GetCurrentUserApiResponse =
   /** status 200 The user the request is authenticated as. */ User;
 export type GetCurrentUserApiArg = void;
 export type GetHealthApiResponse =
   /** status 200 The API is up and its store is readable. */ Health;
 export type GetHealthApiArg = void;
+export type Option = {
+  id: string;
+  name: string;
+  starshipCount: number;
+};
+export type Facets = {
+  type: Option[];
+  size: Option[];
+  faction: Option[];
+  manufacturer: Option[];
+};
 export type ManufacturerId = string;
 export type ManufacturerRef = {
   id: ManufacturerId;
@@ -126,6 +138,7 @@ export type Starship = {
   replica: Replica | null;
 };
 export type StarshipList = {
+  facets: Facets;
   items: Starship[];
   /** How many Starships exist before filtering. */
   total: number;
@@ -135,22 +148,6 @@ export type Problem = {
   title: string;
   status: number;
   detail?: string;
-};
-export type Faction = {
-  id: FactionId;
-  name: string;
-  starshipCount: number;
-};
-export type FactionList = {
-  items: Faction[];
-};
-export type Manufacturer = {
-  id: ManufacturerId;
-  name: string;
-  starshipCount: number;
-};
-export type ManufacturerList = {
-  items: Manufacturer[];
 };
 export type User = {
   email: string;
@@ -165,8 +162,6 @@ export const {
   useListStarshipsQuery,
   useGetStarshipPictureQuery,
   useGetStarshipReplicaQuery,
-  useListFactionsQuery,
-  useListManufacturersQuery,
   useGetCurrentUserQuery,
   useGetHealthQuery,
 } = injectedRtkApi;
