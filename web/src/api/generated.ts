@@ -15,6 +15,10 @@ const injectedRtkApi = api
         }),
         providesTags: ["starships"],
       }),
+      getStarshipPicture: build.query<GetStarshipPictureApiResponse, GetStarshipPictureApiArg>({
+        query: (queryArg) => ({ url: `/starships/${queryArg.id}/picture` }),
+        providesTags: ["starships"],
+      }),
       listManufacturers: build.query<ListManufacturersApiResponse, ListManufacturersApiArg>({
         query: () => ({ url: `/manufacturers` }),
         providesTags: ["starships"],
@@ -37,6 +41,12 @@ export type ListStarshipsApiArg = {
   /** A Manufacturer id; omit it for every Starship. */
   manufacturer?: ManufacturerId;
 };
+export type GetStarshipPictureApiResponse =
+  /** status 200 The picture, credited on the Starship's picture.creditUrl. */ Blob;
+export type GetStarshipPictureApiArg = {
+  /** The Starship's id. */
+  id: string;
+};
 export type ListManufacturersApiResponse =
   /** status 200 Manufacturers ordered by name. */ ManufacturerList;
 export type ListManufacturersApiArg = void;
@@ -55,6 +65,12 @@ export type Range = {
   min: number;
   max: number;
 };
+export type Picture = {
+  /** Where to fetch the image, relative to this API's origin. */
+  url: string;
+  creditTitle: string;
+  creditUrl: string;
+};
 export type Starship = {
   /** The SWAPI uid. */
   id: string;
@@ -70,6 +86,8 @@ export type Starship = {
   costInCredits: number | null;
   lengthMeters: number | null;
   hyperdriveRating: number | null;
+  /** The Starship's picture, or null when none is known. */
+  picture: Picture | null;
 };
 export type StarshipList = {
   items: Starship[];
@@ -101,6 +119,7 @@ export type Health = {
 };
 export const {
   useListStarshipsQuery,
+  useGetStarshipPictureQuery,
   useListManufacturersQuery,
   useGetCurrentUserQuery,
   useGetHealthQuery,

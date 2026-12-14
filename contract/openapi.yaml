@@ -48,6 +48,41 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
+  /starships/{id}/picture:
+    get:
+      operationId: getStarshipPicture
+      tags: [starships]
+      summary: A Starship's picture
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The Starship's id.
+          schema:
+            type: string
+            pattern: '^[0-9]+$'
+            maxLength: 10
+      responses:
+        '200':
+          description: The picture, credited on the Starship's picture.creditUrl.
+          headers:
+            Cache-Control:
+              description: Pictures change only when ingest runs.
+              schema:
+                type: string
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /manufacturers:
     get:
       operationId: listManufacturers
@@ -107,6 +142,12 @@ components:
   responses:
     BadRequest:
       description: The request is malformed, e.g. an unknown Manufacturer id.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Nothing exists at this path, e.g. a Starship without a picture.
       content:
         application/problem+json:
           schema:
@@ -188,6 +229,7 @@ components:
         - costInCredits
         - lengthMeters
         - hyperdriveRating
+        - picture
       properties:
         id:
           type: string
@@ -231,6 +273,30 @@ components:
           type: number
           format: double
           nullable: true
+        picture:
+          type: object
+          nullable: true
+          description: The Starship's picture, or null when none is known.
+          allOf:
+            - $ref: '#/components/schemas/Picture'
+    Picture:
+      type: object
+      description: >-
+        A picture of a Starship and the page it is credited to (Wookieepedia, CC BY-SA text;
+        pictures shown as fan homage, fetched at ingest and never redistributed in the repo).
+      required: [url, creditTitle, creditUrl]
+      properties:
+        url:
+          type: string
+          description: Where to fetch the image, relative to this API's origin.
+          example: /api/starships/12/picture
+        creditTitle:
+          type: string
+          example: T-65 X-wing starfighter
+        creditUrl:
+          type: string
+          format: uri
+          example: https://starwars.fandom.com/wiki/T-65_X-wing_starfighter
     StarshipList:
       type: object
       required: [items, total]

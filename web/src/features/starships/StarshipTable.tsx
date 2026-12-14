@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Starship } from "../../api/generated";
+import { ShipThumb } from "./ShipPicture";
 import { formatCount, formatMeasure, formatRange } from "./format";
 
 interface Props {
@@ -60,18 +61,23 @@ export function StarshipTable({ starships, selectedId, onOpen }: Props) {
                 }}
               >
                 <th scope="row">
-                  <button
-                    type="button"
-                    className="btn btn-link p-0 text-start fw-semibold text-body text-decoration-none"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onOpen(s);
-                    }}
-                  >
-                    {s.name}
-                  </button>
-                  <div className="d-md-none small text-body-secondary fw-normal">
-                    {s.starshipClass} · {s.manufacturers.map((m) => m.name).join(", ")}
+                  <div className="d-flex align-items-center gap-2">
+                    <ShipThumb starship={s} />
+                    <div>
+                      <button
+                        type="button"
+                        className="btn btn-link p-0 text-start fw-semibold text-body text-decoration-none"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpen(s);
+                        }}
+                      >
+                        {s.name}
+                      </button>
+                      <div className="d-md-none small text-body-secondary fw-normal">
+                        {s.starshipClass} · {s.manufacturers.map((m) => m.name).join(", ")}
+                      </div>
+                    </div>
                   </div>
                 </th>
                 <td className={wide}>{s.model}</td>

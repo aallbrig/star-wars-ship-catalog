@@ -12,6 +12,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"path"
@@ -78,6 +79,20 @@ type ManufacturerRef struct {
 	Name string         `json:"name"`
 }
 
+// Picture A picture of a Starship and the page it is credited to (Wookieepedia, CC BY-SA text; pictures shown as fan homage, fetched at ingest and never redistributed in the repo).
+type Picture struct {
+	// CreditTitle Example: T-65 X-wing starfighter
+	CreditTitle string `json:"creditTitle"`
+
+	// CreditUrl Example: https://starwars.fandom.com/wiki/T-65_X-wing_starfighter
+	CreditUrl string `json:"creditUrl"`
+
+	// Url Where to fetch the image, relative to this API's origin.
+	//
+	// Example: /api/starships/12/picture
+	Url string `json:"url"`
+}
+
 // Problem RFC 9457 problem details.
 type Problem struct {
 	Detail *string `json:"detail,omitempty"`
@@ -112,9 +127,12 @@ type Starship struct {
 	Model              string            `json:"model"`
 
 	// Name Example: Death Star
-	Name          string `json:"name"`
-	Passengers    *Range `json:"passengers"`
-	StarshipClass string `json:"starshipClass"`
+	Name       string `json:"name"`
+	Passengers *Range `json:"passengers"`
+
+	// Picture The Starship's picture, or null when none is known.
+	Picture       *Picture `json:"picture"`
+	StarshipClass string   `json:"starshipClass"`
 }
 
 // StarshipList defines model for StarshipList.
@@ -136,6 +154,9 @@ type BadRequest = Problem
 
 // InternalError RFC 9457 problem details.
 type InternalError = Problem
+
+// NotFound RFC 9457 problem details.
+type NotFound = Problem
 
 // Unauthorized RFC 9457 problem details.
 type Unauthorized = Problem
@@ -160,6 +181,9 @@ type ServerInterface interface {
 	// ListStarships List Starships, optionally only those built by one Manufacturer
 	// (GET /starships)
 	ListStarships(w http.ResponseWriter, r *http.Request, params ListStarshipsParams)
+	// GetStarshipPicture A Starship's picture
+	// (GET /starships/{id}/picture)
+	GetStarshipPicture(w http.ResponseWriter, r *http.Request, id string)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -237,6 +261,32 @@ func (siw *ServerInterfaceWrapper) ListStarships(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListStarships(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetStarshipPicture operation middleware
+func (siw *ServerInterfaceWrapper) GetStarshipPicture(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStarshipPicture(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -367,6 +417,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/starships", wrapper.ListStarships)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/starships/{id}/picture", wrapper.GetStarshipPicture)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/manufacturers", wrapper.ListManufacturers)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me", wrapper.GetCurrentUser)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/health", wrapper.GetHealth)
@@ -377,6 +428,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 type BadRequestApplicationProblemPlusJSONResponse Problem
 
 type InternalErrorApplicationProblemPlusJSONResponse Problem
+
+type NotFoundApplicationProblemPlusJSONResponse Problem
 
 type UnauthorizedApplicationProblemPlusJSONResponse Problem
 
@@ -575,6 +628,113 @@ func (response ListStarships500ApplicationProblemPlusJSONResponse) VisitListStar
 	return err
 }
 
+type GetStarshipPictureRequestObject struct {
+	Id string `json:"id"`
+}
+
+type GetStarshipPictureResponseObject interface {
+	VisitGetStarshipPictureResponse(w http.ResponseWriter) error
+}
+
+type GetStarshipPicture200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type GetStarshipPicture200ImageResponse struct {
+	Body          io.Reader
+	Headers       GetStarshipPicture200ResponseHeaders
+	ContentType   string
+	ContentLength int64
+}
+
+func (response GetStarshipPicture200ImageResponse) VisitGetStarshipPictureResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", response.ContentType)
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetStarshipPicture400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetStarshipPicture400ApplicationProblemPlusJSONResponse) VisitGetStarshipPictureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStarshipPicture401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetStarshipPicture401ApplicationProblemPlusJSONResponse) VisitGetStarshipPictureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStarshipPicture404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetStarshipPicture404ApplicationProblemPlusJSONResponse) VisitGetStarshipPictureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStarshipPicture500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response GetStarshipPicture500ApplicationProblemPlusJSONResponse) VisitGetStarshipPictureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetHealth Liveness and readiness of the API and its store
@@ -589,6 +749,9 @@ type StrictServerInterface interface {
 	// ListStarships List Starships, optionally only those built by one Manufacturer
 	// (GET /starships)
 	ListStarships(ctx context.Context, request ListStarshipsRequestObject) (ListStarshipsResponseObject, error)
+	// GetStarshipPicture A Starship's picture
+	// (GET /starships/{id}/picture)
+	GetStarshipPicture(ctx context.Context, request GetStarshipPictureRequestObject) (GetStarshipPictureResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -731,40 +894,73 @@ func (sh *strictHandler) ListStarships(w http.ResponseWriter, r *http.Request, p
 	}
 }
 
+// GetStarshipPicture operation middleware
+func (sh *strictHandler) GetStarshipPicture(w http.ResponseWriter, r *http.Request, id string) {
+	var request GetStarshipPictureRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetStarshipPicture(ctx, request.(GetStarshipPictureRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetStarshipPicture")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetStarshipPictureResponseObject); ok {
+		if err := validResponse.VisitGetStarshipPictureResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"nVdG6rgf1Ae512xvtv8LAAD//w==",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

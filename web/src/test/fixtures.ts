@@ -15,6 +15,11 @@ export function starship(overrides: Partial<Starship> = {}): Starship {
     costInCredits: 100000,
     lengthMeters: 34.37,
     hyperdriveRating: 0.5,
+    picture: {
+      url: "/api/starships/10/picture",
+      creditTitle: "Millennium Falcon",
+      creditUrl: "https://starwars.fandom.com/wiki/Millennium_Falcon",
+    },
     ...overrides,
   };
 }

@@ -1,11 +1,9 @@
 import { motion, useReducedMotion } from "motion/react";
-import { lazy, Suspense, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { Starship } from "../../api/generated";
-import { scaleLabel } from "../viewer/blueprint";
-import { ScaleStrip } from "../viewer/ScaleStrip";
-import { formatCount, formatMeasure, formatRange } from "./format";
-
-const ShipViewer = lazy(() => import("../viewer/ShipViewer"));
+import { formatCount, formatMeasure, formatRange, scaleLabel } from "./format";
+import { ScaleStrip } from "./ScaleStrip";
+import { ShipHero } from "./ShipPicture";
 
 interface Props {
   starship: Starship;
@@ -48,20 +46,7 @@ function DetailBody({ starship, fleet, onClose, onPickManufacturer }: Props) {
         />
       </div>
       <div className="sheet-body">
-        <div className="viewer-frame">
-          <Suspense
-            fallback={
-              <div className="d-flex h-100 align-items-center justify-content-center">
-                <div className="spinner-border text-light" role="status">
-                  <span className="visually-hidden">Loading 3D view…</span>
-                </div>
-              </div>
-            }
-          >
-            <ShipViewer starship={starship} />
-          </Suspense>
-          <span className="viewer-hint small">Drag to rotate · generated from its data</span>
-        </div>
+        <ShipHero starship={starship} />
         <div className="p-3">
           <ScaleStrip starship={starship} fleet={fleet} />
           <div className="mb-3 d-flex flex-wrap gap-2">

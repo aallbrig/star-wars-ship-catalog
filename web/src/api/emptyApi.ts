@@ -12,7 +12,9 @@ const rawBaseQuery = fetchBaseQuery({
 // The gateway answers 401 once the session has ended; send the user back through sign-in and
 // return them to the same page afterwards.
 function signInAgain() {
-  window.location.assign(`/oauth2/start?rd=${encodeURIComponent(window.location.pathname)}`);
+  window.location.assign(
+    `/oauth2/start?rd=${encodeURIComponent(window.location.pathname + window.location.search)}`,
+  );
 }
 
 const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = async (

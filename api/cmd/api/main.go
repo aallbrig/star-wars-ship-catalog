@@ -55,7 +55,7 @@ func run(log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	handler, err := httpapi.NewHandler(httpapi.NewServer(repo, log), auth, log)
+	handler, err := httpapi.NewHandler(httpapi.NewServer(repo, repo, log), auth, log)
 	if err != nil {
 		return fmt.Errorf("build handler: %w", err)
 	}
@@ -117,9 +117,15 @@ func portOf(addr string) string {
 	return ":" + addr
 }
 
+// catalogStore is what the API reads: Starships and their pictures.
+type catalogStore interface {
+	core.StarshipRepository
+	core.PictureRepository
+}
+
 // openRepository opens the ingested catalog read-only (API_DB) or, for development without an
 // ingest run, maps a saved SWAPI snapshot into memory (API_SNAPSHOT).
-func openRepository() (core.StarshipRepository, error) {
+func openRepository() (catalogStore, error) {
 	if db := os.Getenv("API_DB"); db != "" {
 		store, err := sqlstore.OpenReadOnly(context.Background(), db)
 		if err != nil {

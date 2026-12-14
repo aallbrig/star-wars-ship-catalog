@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"log/slog"
@@ -13,17 +14,21 @@ import (
 
 // Server answers the generated StrictServerInterface from the domain Catalog.
 type Server struct {
-	catalog core.Catalog
-	repo    core.StarshipRepository
-	log     *slog.Logger
+	catalog  core.Catalog
+	repo     core.StarshipRepository
+	pictures core.PictureRepository
+	log      *slog.Logger
 }
 
 var _ StrictServerInterface = Server{}
 
-// NewServer returns a Server over repo.
-func NewServer(repo core.StarshipRepository, log *slog.Logger) Server {
-	return Server{catalog: core.NewCatalog(repo), repo: repo, log: log}
+// NewServer returns a Server over repo and pictures.
+func NewServer(repo core.StarshipRepository, pictures core.PictureRepository, log *slog.Logger) Server {
+	return Server{catalog: core.NewCatalog(repo), repo: repo, pictures: pictures, log: log}
 }
+
+// pictureCache lets browsers keep a picture for a day; pictures change only when ingest runs.
+const pictureCache = "private, max-age=86400"
 
 const maxStatus = 599
 
@@ -66,6 +71,33 @@ func (s Server) ListStarships(
 	}
 
 	return ListStarships200JSONResponse{Items: items, Total: int32(page.Total)}, nil //nolint:gosec // 36 rows
+}
+
+// GetStarshipPicture implements GET /starships/{id}/picture.
+func (s Server) GetStarshipPicture(
+	ctx context.Context, request GetStarshipPictureRequestObject,
+) (GetStarshipPictureResponseObject, error) {
+	file, err := s.pictures.PictureFile(ctx, request.Id)
+	if errors.Is(err, core.ErrNoPicture) {
+		return GetStarshipPicture404ApplicationProblemPlusJSONResponse{
+			NotFoundApplicationProblemPlusJSONResponse(
+				problem(http.StatusNotFound, "No picture", "No picture of Starship "+request.Id+" is known."),
+			),
+		}, nil
+	}
+	if err != nil {
+		return GetStarshipPicture500ApplicationProblemPlusJSONResponse{
+			InternalErrorApplicationProblemPlusJSONResponse(s.internalError(ctx, "getStarshipPicture", err)),
+		}, nil
+	}
+	cache := pictureCache
+
+	return GetStarshipPicture200ImageResponse{
+		Body:          bytes.NewReader(file.Data),
+		Headers:       GetStarshipPicture200ResponseHeaders{CacheControl: &cache},
+		ContentType:   file.ContentType,
+		ContentLength: int64(len(file.Data)),
+	}, nil
 }
 
 // ListManufacturers implements GET /manufacturers.
@@ -140,6 +172,19 @@ func toStarship(s core.Starship) Starship {
 		CostInCredits:      s.CostInCredits,
 		LengthMeters:       s.LengthMeters,
 		HyperdriveRating:   s.HyperdriveRating,
+		Picture:            toPicture(s),
+	}
+}
+
+func toPicture(s core.Starship) *Picture {
+	if s.Picture == nil {
+		return nil
+	}
+
+	return &Picture{
+		Url:         "/api/starships/" + s.ID + "/picture",
+		CreditTitle: s.Picture.CreditTitle,
+		CreditUrl:   s.Picture.CreditURL,
 	}
 }
 
