@@ -54,6 +54,8 @@ services:
     command: [dex, serve, /etc/dex/config.yaml]
     volumes:
       - ./deploy/dex/config.yaml.tmpl:/etc/dex/config.yaml:ro
+      # The login page names the demo account and comes pre-filled with it.
+      - ./deploy/dex/templates/password.html:/srv/dex/web/templates/password.html:ro
     environment:
       DEX_ISSUER: http://localhost:8080/dex
       PUBLIC_ORIGINS: *origins
