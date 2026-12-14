@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Starship } from "../../api/generated";
+import { isPlainClick, navigate, shipPath } from "../../app/url";
 import { ShipThumb } from "./ShipPicture";
 import { formatCompact, formatCount, formatLength, formatMeasure, formatRange } from "./format";
 import type { SortKey, Sorting } from "./catalogParams";
@@ -9,8 +10,6 @@ const VISIBLE_FACTIONS = 2;
 
 interface Props {
   starships: readonly Starship[];
-  selectedId: string;
-  onOpen: (starship: Starship) => void;
   sorting: Sorting;
   onSort: (by: SortKey) => void;
 }
@@ -50,7 +49,8 @@ function SortHeader({ by, label, className, sorting, onSort }: HeaderProps) {
   );
 }
 
-export function StarshipTable({ starships, selectedId, onOpen, sorting, onSort }: Props) {
+// Each row opens its Starship's page; the name is a real link, so it can open in a new tab too.
+export function StarshipTable({ starships, sorting, onSort }: Props) {
   const reduceMotion = useReducedMotion() === true;
   const sortable = { sorting, onSort };
   return (
@@ -105,25 +105,28 @@ export function StarshipTable({ starships, selectedId, onOpen, sorting, onSort }
                 animate={{ opacity: 1, y: 0 }}
                 exit={reduceMotion ? {} : { opacity: 0 }}
                 transition={{ duration: 0.2 }}
-                className={s.id === selectedId ? "starship-row table-active" : "starship-row"}
+                className="starship-row"
                 onClick={() => {
-                  onOpen(s);
+                  navigate(shipPath(s.id), true);
                 }}
               >
                 <th scope="row">
                   <div className="d-flex align-items-center gap-2">
                     <ShipThumb starship={s} />
                     <div>
-                      <button
-                        type="button"
-                        className="btn btn-link p-0 text-start fw-semibold text-body text-decoration-none"
+                      <a
+                        href={shipPath(s.id)}
+                        className="fw-semibold text-body text-decoration-none"
                         onClick={(e) => {
                           e.stopPropagation();
-                          onOpen(s);
+                          if (isPlainClick(e)) {
+                            e.preventDefault();
+                            navigate(shipPath(s.id), true);
+                          }
                         }}
                       >
                         {s.name}
-                      </button>
+                      </a>
                       <div className="d-md-none small text-body-secondary fw-normal">
                         {s.starshipClass} · {s.manufacturers.map((m) => m.name).join(", ")}
                       </div>

@@ -1,8 +1,11 @@
 import { Footer } from "./app/Footer";
+import { useShipId } from "./app/url";
+import { ShipPage } from "./features/starships/ShipPage";
 import { StarshipsPage } from "./features/starships/StarshipsPage";
 import { UserMenu } from "./features/session/UserMenu";
 
 export function App() {
+  const shipId = useShipId();
   return (
     <>
       <nav className="navbar bg-dark position-relative" data-bs-theme="dark">
@@ -12,7 +15,7 @@ export function App() {
         </div>
       </nav>
       <main className="container py-4">
-        <StarshipsPage />
+        {shipId === "" ? <StarshipsPage /> : <ShipPage id={shipId} />}
       </main>
       <Footer />
     </>

@@ -57,22 +57,24 @@ test("sign in, browse, filter by Manufacturer, inspect a ship, sign out", async 
   await expect(
     page.getByRole("status", { name: "Showing 4 of 36 Starships" }),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Executor" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Executor" })).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "X-wing", exact: true }),
+    page.getByRole("link", { name: "X-wing", exact: true }),
   ).toHaveCount(0);
 
-  // A ship opens: docked beside the table on wide screens, a sheet on phones.
-  await page.getByRole("button", { name: "Executor" }).click();
-  const detail = page
-    .getByRole("dialog", { name: "Executor" })
-    .or(page.getByRole("region", { name: "Executor" }));
-  await expect(detail).toBeVisible();
+  // A ship opens its own page; going back returns to the list as it was.
+  await page.getByRole("link", { name: "Executor" }).click();
+  await expect(page).toHaveURL(/\/ships\/15$/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Executor" }),
+  ).toBeVisible();
   await expect(
     page.getByRole("img", { name: /Executor is longer than/ }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Close" }).click();
-  await expect(detail).toBeHidden();
+  await page.getByRole("link", { name: "← Back to Starships" }).click();
+  await expect(
+    page.getByRole("status", { name: "Showing 4 of 36 Starships" }),
+  ).toBeVisible();
 
   await openFiltersOnPhones(page);
   await select.selectOption("");
@@ -137,30 +139,34 @@ test("search, facets and sort narrow and order the real catalog", async ({
   await expect(page).toHaveURL(/order=desc/);
 });
 
-test("a deep link survives signing in", async ({ page }) => {
-  await page.goto("/?manufacturer=kuat-drive-yards&ship=15");
+test("a ship's page survives signing in and links back to the list", async ({
+  page,
+}) => {
+  await page.goto("/ships/15");
   await page.getByLabel(/email/i).fill("luke@rebellion.example");
   await page.getByLabel(/password/i).fill("usetheforce");
   await page.getByRole("button", { name: /login/i }).click();
-  await expect(
-    page.getByRole("status", { name: "Showing 4 of 36 Starships" }),
-  ).toBeVisible();
+  await expect(page).toHaveURL(/\/ships\/15$/);
   await expect(
     page.getByRole("img", { name: "Executor", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: /Wookieepedia · Executor/ }),
   ).toHaveAttribute("href", "https://starwars.fandom.com/wiki/Executor");
+  await page.getByRole("button", { name: "All by Kuat Drive Yards" }).click();
+  await expect(
+    page.getByRole("status", { name: "Showing 4 of 36 Starships" }),
+  ).toBeVisible();
 });
 
 test("the footer's flag link turns on 3D replicas for the open ship", async ({
   page,
 }) => {
-  await page.goto("/?ship=12");
+  await page.goto("/ships/12");
   await page.getByLabel(/email/i).fill("luke@rebellion.example");
   await page.getByLabel(/password/i).fill("usetheforce");
   await page.getByRole("button", { name: /login/i }).click();
-  // The link is in the ship's details (first; a phone's sheet covers the footer) and the footer.
+  // The link is on the ship's page and in the footer.
   await page
     .getByRole("link", { name: "View the X-wing in 3D (beta)" })
     .filter({ visible: true })
