@@ -28,3 +28,6 @@ Object.defineProperty(window, "matchMedia", {
     });
   },
 });
+
+// jsdom does not lay out pages, so it cannot scroll them.
+window.scrollTo = () => undefined;

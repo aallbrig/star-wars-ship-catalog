@@ -1,11 +1,12 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import type { Starship } from "../../api/generated";
 import { starship } from "../../test/fixtures";
 import { renderWithStore } from "../../test/render";
 import { server } from "../../test/server";
+import { ShipPage } from "./ShipPage";
 import { StarshipsPage } from "./StarshipsPage";
 
 const kuat = { id: "kuat-drive-yards", name: "Kuat Drive Yards" };
@@ -94,7 +95,7 @@ function serveCatalog() {
 function rowNames() {
   return within(screen.getByRole("table"))
     .getAllByRole("rowheader")
-    .map((cell) => within(cell).getByRole("button").textContent);
+    .map((cell) => within(cell).getByRole("link").textContent);
 }
 
 // Rows leaving the table animate out, so wait for the settled list.
@@ -200,60 +201,17 @@ describe("StarshipsPage", () => {
     await expectRows(["X-wing"]);
   });
 
-  it("opens a Starship's detail sheet and filters by one of its Manufacturers", async () => {
+  it("opens a Starship's page from its name, remembering the list it came from", async () => {
+    window.history.replaceState(null, "", "/?faction=galactic-empire");
     serveCatalog();
     const user = userEvent.setup();
     renderWithStore(<StarshipsPage />);
-    await user.click(await screen.findByRole("button", { name: "Executor" }));
+    const link = await screen.findByRole("link", { name: "Executor" });
+    expect(link).toHaveAttribute("href", "/ships/15");
 
-    const sheet = await screen.findByRole("dialog", { name: "Executor" });
-    expect(window.location.search).toBe("?ship=15");
-    expect(within(sheet).getByText("34.37 m · 3 X-wings long")).toBeInTheDocument();
-
-    await user.click(within(sheet).getByRole("button", { name: "All by Kuat Drive Yards" }));
-    await screen.findByRole("status", { name: "Showing 2 of 3 Starships" });
-    expect(window.location.search).toBe("?manufacturer=kuat-drive-yards");
-    await waitFor(() => {
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    });
-  });
-
-  it("closes the sheet with Escape", async () => {
-    window.history.replaceState(null, "", "/?ship=12");
-    serveCatalog();
-    const user = userEvent.setup();
-    renderWithStore(<StarshipsPage />);
-    await screen.findByRole("dialog", { name: "X-wing" });
-
-    await user.keyboard("{Escape}");
-    await waitFor(() => {
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    });
-    expect(window.location.search).toBe("");
-  });
-
-  it("docks the ship beside the table on wide screens", async () => {
-    const wide = vi.spyOn(window, "matchMedia").mockImplementation((query: string) =>
-      Object.assign(new EventTarget(), {
-        matches: query.includes("1200px"),
-        media: query,
-        onchange: null,
-        addListener: () => undefined,
-        removeListener: () => undefined,
-      }),
-    );
-    try {
-      serveCatalog();
-      const user = userEvent.setup();
-      renderWithStore(<StarshipsPage />);
-      expect(await screen.findByText("Pick a Starship")).toBeInTheDocument();
-
-      await user.click(await screen.findByRole("button", { name: "X-wing" }));
-      expect(await screen.findByRole("region", { name: "X-wing" })).toBeInTheDocument();
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    } finally {
-      wide.mockRestore();
-    }
+    await user.click(link);
+    expect(window.location.pathname).toBe("/ships/15");
+    expect(window.history.state).toEqual({ fromList: true });
   });
 
   it("explains when the catalog cannot be loaded", async () => {
@@ -265,5 +223,47 @@ describe("StarshipsPage", () => {
     renderWithStore(<StarshipsPage />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("could not be loaded");
+  });
+});
+
+describe("ShipPage", () => {
+  it("shows a Starship and lists the ships sharing its Manufacturer", async () => {
+    window.history.replaceState(null, "", "/ships/15");
+    serveCatalog();
+    const user = userEvent.setup();
+    renderWithStore(<ShipPage id="15" />);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Executor" })).toBeInTheDocument();
+    expect(screen.getByText("34.37 m · 3 X-wings long")).toBeInTheDocument();
+    expect(document.title).toBe("Executor · Starship Catalog");
+
+    await user.click(screen.getByRole("button", { name: "All by Kuat Drive Yards" }));
+    expect(window.location.pathname + window.location.search).toBe(
+      "/?manufacturer=kuat-drive-yards",
+    );
+  });
+
+  it("goes back to the very list it came from", async () => {
+    window.history.replaceState(null, "", "/?faction=galactic-empire");
+    window.history.pushState({ fromList: true }, "", "/ships/15");
+    serveCatalog();
+    const user = userEvent.setup();
+    renderWithStore(<ShipPage id="15" />);
+
+    await user.click(await screen.findByRole("link", { name: "← Back to Starships" }));
+    await waitFor(() => {
+      expect(window.location.pathname + window.location.search).toBe("/?faction=galactic-empire");
+    });
+  });
+
+  it("says when there is no such Starship, and links to the whole list", async () => {
+    window.history.replaceState(null, "", "/ships/999");
+    serveCatalog();
+    const user = userEvent.setup();
+    renderWithStore(<ShipPage id="999" />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("No such Starship.");
+    await user.click(screen.getByRole("link", { name: "← Back to Starships" }));
+    expect(window.location.pathname + window.location.search).toBe("/");
   });
 });

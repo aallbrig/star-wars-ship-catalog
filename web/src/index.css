@@ -135,34 +135,11 @@ body {
   transition: opacity 150ms;
 }
 
-.sheet-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgb(0 0 0 / 45%);
-  z-index: 1040;
-}
-
-/* Phones: a bottom sheet. */
-.sheet {
-  position: fixed;
-  inset: auto 0 0 0;
-  max-height: 92dvh;
-  border-radius: 1rem 1rem 0 0;
-  z-index: 1050;
-  display: flex;
-  flex-direction: column;
-}
-
-.sheet-body {
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
 .ship-hero {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: min(42dvh, 22rem);
+  height: min(50dvh, 28rem);
   padding: 1rem;
   overflow: hidden;
   background:
@@ -207,30 +184,6 @@ body {
   font-weight: 600;
 }
 
-/* Wider screens: a side panel. */
-@media (min-width: 768px) {
-  .sheet {
-    inset: 0 0 0 auto;
-    width: min(32rem, 100vw);
-    max-height: none;
-    border-radius: 0;
-  }
-}
-
-.docked-column {
-  position: sticky;
-  top: 1rem;
-}
-
-.docked-panel .sheet-body {
-  max-height: calc(100dvh - 9rem);
-}
-
-.docked-empty {
-  border: 2px dashed var(--bs-border-color);
-  background: var(--bs-body-bg);
-}
-
 .scale-axis {
   stroke: var(--bs-border-color);
   stroke-width: 2;
@@ -260,7 +213,7 @@ body {
 
 .replica-viewer {
   position: relative;
-  height: min(42dvh, 22rem);
+  height: min(50dvh, 28rem);
   background: radial-gradient(ellipse at center, #1b2440 0%, #05070d 75%);
   touch-action: none;
 }

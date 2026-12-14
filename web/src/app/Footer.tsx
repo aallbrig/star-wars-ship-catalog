@@ -1,9 +1,9 @@
 import { useListStarshipsQuery } from "../api/generated";
 import { ReplicaFlagLink } from "../features/flags/ReplicaFlagLink";
-import { useSearchParam } from "../features/starships/useSearchParam";
+import { useShipId } from "./url";
 
 export function Footer() {
-  const [shipId] = useSearchParam("ship");
+  const shipId = useShipId();
   const fleet = useListStarshipsQuery({});
   const open = fleet.data?.items.find((s) => s.id === shipId);
 

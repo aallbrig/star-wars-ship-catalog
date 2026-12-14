@@ -9,7 +9,7 @@ import {
   type Sorting,
   isSortKey,
 } from "./catalogParams";
-import { updateSearch } from "./useSearchParam";
+import { updateSearch } from "../../app/url";
 
 const SEARCH_DELAY_MS = 250;
 

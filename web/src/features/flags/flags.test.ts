@@ -10,14 +10,14 @@ function isOn(): boolean {
 describe("feature flags", () => {
   beforeEach(() => {
     window.localStorage.clear();
-    window.history.replaceState(null, "", "/?ship=12");
+    window.history.replaceState(null, "", "/ships/12");
   });
 
   it("turns on from a link, remembers it and cleans the address", () => {
-    window.history.replaceState(null, "", "/?ship=12&flags=ship-replicas");
+    window.history.replaceState(null, "", "/ships/12?flags=ship-replicas");
     applyFlagsFromUrl();
     expect(isOn()).toBe(true);
-    expect(window.location.search).toBe("?ship=12");
+    expect(window.location.pathname + window.location.search).toBe("/ships/12");
   });
 
   it("turns off with a minus and ignores unknown flags", () => {
@@ -29,7 +29,7 @@ describe("feature flags", () => {
   });
 
   it("builds shareable links that keep the page", () => {
-    expect(flagHref("ship-replicas", true)).toBe("/?ship=12&flags=ship-replicas");
-    expect(flagHref("ship-replicas", false)).toBe("/?ship=12&flags=-ship-replicas");
+    expect(flagHref("ship-replicas", true)).toBe("/ships/12?flags=ship-replicas");
+    expect(flagHref("ship-replicas", false)).toBe("/ships/12?flags=-ship-replicas");
   });
 });
