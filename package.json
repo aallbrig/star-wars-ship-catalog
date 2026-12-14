@@ -1,0 +1,15 @@
+{
+  "name": "starship-catalog-tooling",
+  "private": true,
+  "description": "Repo-level tooling: OpenAPI lint and code generation.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "lint:openapi": "redocly lint contract/openapi.yaml --format stylish"
+  },
+  "devDependencies": {
+    "@redocly/cli": "2.91.0"
+  }
+}
