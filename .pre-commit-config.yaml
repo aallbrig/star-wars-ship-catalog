@@ -95,7 +95,7 @@ repos:
         entry: bats tests
         language: system
         pass_filenames: false
-        files: ^(scripts|tests|\.tmuxinator)/|^Taskfile\.yml$
+        files: ^(scripts|tests|\.tmuxinator|docs/adr)/|^(Taskfile\.yml|README\.md|CLAUDE\.md)$
       - id: dev-check
         name: tmuxinator project renders
         entry: task dev:check
