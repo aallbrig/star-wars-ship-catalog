@@ -19,6 +19,8 @@ tasks:
     cmds:
       - npm ci --no-fund --no-audit
       - npm ci --prefix web --no-fund --no-audit
+      - npm ci --prefix e2e --no-fund --no-audit
+      - npx --prefix e2e playwright install chromium
       - go -C api mod download
       - pre-commit install --install-hooks
 
@@ -86,10 +88,21 @@ tasks:
       - git diff --exit-code -- api/internal/httpapi/api.gen.go web/src/api/generated.ts
 
   up:
-    desc: Build and start the whole stack with Docker Compose at http://localhost:8080
+    desc: Build and start the whole stack at http://localhost:8080 (and this machine's LAN addresses)
+    vars:
+      ORIGINS:
+        sh: . ./scripts/origins.sh
+    env:
+      PUBLIC_ORIGINS: '{{.ORIGINS}}'
     cmds:
-      - docker compose up --build --detach --wait
-      - echo "Open http://localhost:8080"
+      - docker compose up --build --detach --wait --force-recreate gateway oauth2-proxy dex api web
+      - 'echo "Sign in as luke@rebellion.example / usetheforce at any of: {{.ORIGINS}}"'
+
+  e2e:
+    desc: Playwright happy path (desktop and phone) against the running stack (task up first)
+    dir: e2e
+    cmds:
+      - npx playwright test
 
   down:
     desc: Stop the Compose stack
@@ -154,6 +167,13 @@ tasks:
       - npx eslint . --max-warnings=0
       - npx prettier --check .
       - npx knip
+
+  lint:e2e:
+    desc: Type-check and Prettier-check the end-to-end tests
+    dir: e2e
+    cmds:
+      - npx tsc -p .
+      - npx --prefix ../web prettier --check .
 
   lint:sh:
     desc: shellcheck (enable=all) and shfmt drift check on shell scripts

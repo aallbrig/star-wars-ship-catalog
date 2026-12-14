@@ -1,6 +1,11 @@
 ---
-# docker compose up --build, then open http://localhost:8080
+# docker compose up --build, then open http://localhost:8080 (or task up, which also allows
+# this machine's LAN address and hostname.local so a phone on the same network can sign in).
+# Demo login: luke@rebellion.example / usetheforce
 name: starship-catalog
+
+x-origins: &origins ${PUBLIC_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
+
 services:
   gateway:
     image: nginxinc/nginx-unprivileged:1.29-alpine
@@ -13,9 +18,54 @@ services:
         condition: service_healthy
       web:
         condition: service_started
+      oauth2-proxy:
+        condition: service_started
+
   web:
     build: ./web
+
   api:
     build: ./api
     environment:
-      API_AUTH: insecure-dev
+      API_AUTH: oidc
+      OIDC_ISSUER: http://localhost:8080/dex
+      OIDC_JWKS_URL: http://dex:5556/dex/keys
+      OIDC_CLIENT_ID: starship-catalog
+
+  dex:
+    image: ghcr.io/dexidp/dex:v2.46.0
+    command: [dex, serve, /etc/dex/config.yaml]
+    volumes:
+      - ./deploy/dex/config.yaml.tmpl:/etc/dex/config.yaml:ro
+    environment:
+      DEX_ISSUER: http://localhost:8080/dex
+      PUBLIC_ORIGINS: *origins
+
+  oauth2-proxy:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
+    depends_on: [dex]
+    environment:
+      OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
+      OAUTH2_PROXY_PROVIDER: oidc
+      OAUTH2_PROXY_PROVIDER_DISPLAY_NAME: Dex
+      OAUTH2_PROXY_CLIENT_ID: starship-catalog
+      # Dev-only values for a localhost demo; override both in any real deployment.
+      OAUTH2_PROXY_CLIENT_SECRET: dev-only-client-secret
+      OAUTH2_PROXY_COOKIE_SECRET: dev-only-cookie-secret-change-me
+      OAUTH2_PROXY_COOKIE_SECURE: 'false'
+      OAUTH2_PROXY_COOKIE_SAMESITE: lax
+      OAUTH2_PROXY_EMAIL_DOMAINS: '*'
+      OAUTH2_PROXY_REVERSE_PROXY: 'true'
+      OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: 'true'
+      # Dex already skips consent; 'force' (the default) would make it ask anyway.
+      OAUTH2_PROXY_APPROVAL_PROMPT: auto
+      OAUTH2_PROXY_SET_AUTHORIZATION_HEADER: 'true'
+      OAUTH2_PROXY_SET_XAUTHREQUEST: 'true'
+      OAUTH2_PROXY_UPSTREAMS: static://202
+      # Browsers reach Dex through the gateway (relative login URL, works on any origin);
+      # oauth2-proxy talks to Dex directly for tokens and keys.
+      OAUTH2_PROXY_OIDC_ISSUER_URL: http://localhost:8080/dex
+      OAUTH2_PROXY_SKIP_OIDC_DISCOVERY: 'true'
+      OAUTH2_PROXY_LOGIN_URL: /dex/auth
+      OAUTH2_PROXY_REDEEM_URL: http://dex:5556/dex/token
+      OAUTH2_PROXY_OIDC_JWKS_URL: http://dex:5556/dex/keys
