@@ -121,6 +121,12 @@ tasks:
     cmds:
       - npx playwright test
 
+  screenshots:
+    desc: Retake the README's screenshots from the running stack (task up first)
+    dir: e2e
+    cmds:
+      - npx playwright test -c playwright.screenshots.config.ts
+
   down:
     desc: Stop the Compose stack
     cmds:

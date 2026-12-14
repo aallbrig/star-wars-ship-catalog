@@ -99,4 +99,46 @@ task setup     # dependencies and git hooks
 task dev       # tmuxinator: API and Vite with live reload (:5173, no sign-in), watchers, gates
 task ci        # every gate, no services needed (also the pre-push hook)
 task e2e       # Playwright against the running stack (task up first)
+task screenshots  # retake the screenshots below from the running stack
 ```
+
+## A look around
+
+Screenshots from the running app, for a feel of it without running it. Wookieepedia's pictures
+are blocked in these (each ship shows its initial instead), since the repo never redistributes
+them; the running app shows them.
+
+**Sign in first.** Every page and API call sits behind Dex and oauth2-proxy; the demo account is
+on the sign-in page.
+
+![The Dex sign-in page with the demo account shown above the form](docs/screenshots/sign-in.png)
+
+**Every Starship in one table.** All 36, with Model, Class, Manufacturer, Crew, Passengers, Cost,
+Length and Hyperdrive rating. Click Name or any number's header to sort by it; the counter says
+what is shown and in what order.
+
+![The catalog: search, sort, four facet selects and the full table of 36 Starships](docs/screenshots/catalog.png)
+
+**Search, four facets and a sort, all in the URL.** Type, Size, Faction and Manufacturer combine,
+and each option counts the ships it would leave given the other choices, so "Capital ship (4)"
+and "Galactic Empire (4)" say what a pick will do before you make it. Options that would empty
+the list are disabled. Any view is a link you can share, and Back works.
+
+![Capital ships of the Galactic Empire, largest first: Death Star, Executor, Star Destroyer, Republic attack cruiser](docs/screenshots/filtered.png)
+
+**A page per ship.** Its picture (credited to its Wookieepedia article), its size against the
+whole fleet on a log scale ("about one X-wing long"), its specs, and chips that jump back to the
+list filtered by its Manufacturer or a Faction. With the 3D replicas flag on, ships that have one
+can be turned and zoomed; this X-wing is a CC-BY model, credited under it.
+
+![The X-wing's page: an interactive 3D replica, the to-scale strip, Faction chips and specs](docs/screenshots/ship.png)
+
+**Built for phones too.** On a narrow screen the table folds each row into a card (name, class,
+Manufacturer, the numbers and Factions), the facets tuck behind a Filters button, and ship pages
+stack. Playwright runs every journey on a desktop and a phone.
+
+<p>
+  <img src="docs/screenshots/phone-catalog.png" width="300" alt="The catalog on a phone, largest first, each Starship a card">
+  &nbsp;
+  <img src="docs/screenshots/phone-ship.png" width="300" alt="The TIE Advanced x1's page on a phone, with its hand-built 3D replica">
+</p>
