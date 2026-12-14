@@ -48,8 +48,8 @@ flowchart LR
   (`"Kuat Drive Yards, Fondor Shipyards"`, `"…Corps/Nubia Star Drives, Incorporated"`, even a
   `Cyngus` typo). The parser turns 27 credits into 26 Manufacturers, and every real credit is
   pinned in a test. See [ADR 0001](docs/adr/0001-manufacturer-is-one-company.md).
-- **One contract, both sides.** `contract/openapi.yaml` is validated against the official
-  OpenAPI JSON Schema, generates the Go server and the typed React hooks, and a gate fails if
+- **One contract, both sides.** `contract/openapi.yaml` is linted with Redocly (which checks
+  it against the OpenAPI 3.0 structure), generates the Go server and the typed React hooks, and a gate fails if
   generated code drifts. The API also validates requests against it.
 - **Facets that count.** Every listing comes back with each Facet's options counted against the
   other choices, so a reader sees "Incom Corporation (0)" before picking it; options that would

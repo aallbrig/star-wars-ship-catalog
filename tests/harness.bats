@@ -91,11 +91,11 @@ setup() {
   [[ "${output}" == *"MISSING  docker"* ]]
 }
 
-@test "the official OpenAPI schema rejects a document missing info.version" {
+@test "the OpenAPI lint rejects a document missing info.version" {
   local doc
   doc=$(mktemp --suffix=.yaml)
   printf 'openapi: 3.0.3\ninfo: {title: x}\npaths: {}\n' > "${doc}"
-  run check-jsonschema --schemafile contract/schema/openapi-3.0.schema.json "${doc}"
+  run npx --no-install redocly lint "${doc}"
   rm -f "${doc}"
   [[ "${status}" -ne 0 ]]
 }
