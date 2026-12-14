@@ -33,10 +33,17 @@ test("sign in, browse, filter by Manufacturer, inspect a ship, sign out", async 
     page.getByRole("button", { name: "X-wing", exact: true }),
   ).toHaveCount(0);
 
-  // A ship opens in the detail sheet.
+  // A ship opens: docked beside the table on wide screens, a sheet on phones.
   await page.getByRole("button", { name: "Executor" }).click();
-  await expect(page.getByRole("dialog", { name: "Executor" })).toBeVisible();
+  const detail = page
+    .getByRole("dialog", { name: "Executor" })
+    .or(page.getByRole("region", { name: "Executor" }));
+  await expect(detail).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: /Executor is longer than/ }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Close" }).click();
+  await expect(detail).toBeHidden();
 
   await select.selectOption("");
   await expect(
