@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { formatCount, formatMeasure, formatRange, scaleLabel } from "./format";
+import { formatCount, formatLength, formatMeasure, formatRange, scaleLabel } from "./format";
 
 describe("format", () => {
   it("shows unknown values as an em dash", () => {
     expect(formatCount(null)).toBe("—");
     expect(formatMeasure(null)).toBe("—");
     expect(formatRange(null)).toBe("—");
+    expect(formatLength(null)).toBe("—");
+  });
+
+  it("gives a length its unit", () => {
+    expect(formatLength(120000)).toBe("120,000 m");
   });
 
   it("groups thousands and keeps up to two decimals", () => {
