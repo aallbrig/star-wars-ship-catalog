@@ -13,3 +13,18 @@ afterEach(() => {
 afterAll(() => {
   server.close();
 });
+
+// jsdom has no matchMedia: report every query as unmatched (a narrow, motion-friendly screen).
+Object.defineProperty(window, "matchMedia", {
+  writable: true,
+  value: (query: string): MediaQueryList => {
+    const list = new EventTarget();
+    return Object.assign(list, {
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+    });
+  },
+});

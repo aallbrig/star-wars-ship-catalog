@@ -85,3 +85,44 @@ body {
     border-radius: 0;
   }
 }
+
+.docked-column {
+  position: sticky;
+  top: 1rem;
+}
+
+.docked-panel .sheet-body {
+  max-height: calc(100dvh - 9rem);
+}
+
+.docked-empty {
+  border: 2px dashed var(--bs-border-color);
+  background: var(--bs-body-bg);
+}
+
+.scale-axis {
+  stroke: var(--bs-border-color);
+  stroke-width: 2;
+}
+
+.scale-dot {
+  fill: var(--bs-secondary-color);
+  opacity: 0.5;
+}
+
+.scale-own {
+  fill: var(--bs-primary);
+  stroke: var(--bs-body-bg);
+  stroke-width: 2;
+}
+
+.scale-label {
+  font-size: 9px;
+  fill: var(--bs-secondary-color);
+}
+
+.scale-own-label {
+  font-size: 10px;
+  font-weight: 600;
+  fill: var(--bs-body-color);
+}

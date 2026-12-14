@@ -4,12 +4,13 @@ import { formatCount, formatMeasure, formatRange } from "./format";
 
 interface Props {
   starships: readonly Starship[];
+  selectedId: string;
   onOpen: (starship: Starship) => void;
 }
 
 const wide = "d-none d-md-table-cell";
 
-export function StarshipTable({ starships, onOpen }: Props) {
+export function StarshipTable({ starships, selectedId, onOpen }: Props) {
   const reduceMotion = useReducedMotion() === true;
   return (
     <div className="table-responsive shadow-sm rounded bg-body">
@@ -53,7 +54,7 @@ export function StarshipTable({ starships, onOpen }: Props) {
                 animate={{ opacity: 1, y: 0 }}
                 exit={reduceMotion ? {} : { opacity: 0 }}
                 transition={{ duration: 0.2 }}
-                className="starship-row"
+                className={s.id === selectedId ? "starship-row table-active" : "starship-row"}
                 onClick={() => {
                   onOpen(s);
                 }}
