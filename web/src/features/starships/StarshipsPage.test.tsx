@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Starship } from "../../api/generated";
 import { starship } from "../../test/fixtures";
 import { renderWithStore } from "../../test/render";
@@ -123,6 +123,30 @@ describe("StarshipsPage", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
     expect(window.location.search).toBe("");
+  });
+
+  it("docks the ship beside the table on wide screens", async () => {
+    const wide = vi.spyOn(window, "matchMedia").mockImplementation((query: string) =>
+      Object.assign(new EventTarget(), {
+        matches: query.includes("1200px"),
+        media: query,
+        onchange: null,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+      }),
+    );
+    try {
+      serveCatalog();
+      const user = userEvent.setup();
+      renderWithStore(<StarshipsPage />);
+      expect(await screen.findByText("Pick a Starship")).toBeInTheDocument();
+
+      await user.click(await screen.findByRole("button", { name: "X-wing" }));
+      expect(await screen.findByRole("region", { name: "X-wing" })).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    } finally {
+      wide.mockRestore();
+    }
   });
 
   it("explains when the catalog cannot be loaded", async () => {
