@@ -23,8 +23,8 @@ import (
 )
 
 const (
-	fetchTimeout    = 30 * time.Second
-	picturesTimeout = 2 * time.Minute
+	fetchTimeout  = 30 * time.Second
+	enrichTimeout = 2 * time.Minute
 )
 
 func main() {
@@ -66,7 +66,7 @@ func run(ctx context.Context, log *slog.Logger, args []string) error {
 		}
 		res, err = ingest.Run(ctx, store, log, sources...)
 		if err == nil && os.Getenv("INGEST_ENRICH") != "off" {
-			err = fetchPictures(ctx, store, log)
+			err = enrich(ctx, store, log)
 		}
 	default:
 		return fmt.Errorf("%w: %v (usage: ingest [remap])", errUsage, args)
@@ -82,27 +82,21 @@ func run(ctx context.Context, log *slog.Logger, args []string) error {
 	return nil
 }
 
-func fetchPictures(ctx context.Context, store *sqlstore.Store, log *slog.Logger) error {
-	ctx, cancel := context.WithTimeout(ctx, picturesTimeout)
+func enrich(ctx context.Context, store *sqlstore.Store, log *slog.Logger) error {
+	ctx, cancel := context.WithTimeout(ctx, enrichTimeout)
 	defer cancel()
-	wiki := wookieepedia.NewClient(
-		env("WOOKIEEPEDIA_BASE_URL", wookieepedia.DefaultBaseURL), &http.Client{Timeout: fetchTimeout},
-	)
-	res, err := ingest.Articles(ctx, store, wiki, wookieepedia.Pages, log)
+	web := &http.Client{Timeout: fetchTimeout}
+	got, err := ingest.Enrich(ctx, store, ingest.Enrichment{
+		Wiki:          wookieepedia.NewClient(env("WOOKIEEPEDIA_BASE_URL", wookieepedia.DefaultBaseURL), web),
+		Pages:         wookieepedia.Pages,
+		Replicas:      replicas.NewClient(web),
+		ReplicaModels: replicas.Sources,
+	}, log)
 	if err != nil {
-		return fmt.Errorf("articles: %w", err)
+		return fmt.Errorf("enrich: %w", err)
 	}
-	log.Info("factions mapped from articles", slog.Int("starships", res.Starships))
-	n, err := ingest.Pictures(ctx, store, wiki, wookieepedia.Pages, log)
-	if err != nil {
-		return fmt.Errorf("pictures: %w", err)
-	}
-	log.Info("pictures ready", slog.Int("pictures", n))
-	n, err = ingest.Replicas(ctx, store, replicas.NewClient(&http.Client{Timeout: fetchTimeout}), replicas.Sources, log)
-	if err != nil {
-		return fmt.Errorf("replicas: %w", err)
-	}
-	log.Info("replicas ready", slog.Int("replicas", n))
+	log.Info("enriched from Wookieepedia and replica sources",
+		slog.Int("articles", got.Articles), slog.Int("pictures", got.Pictures), slog.Int("replicas", got.Replicas))
 
 	return nil
 }

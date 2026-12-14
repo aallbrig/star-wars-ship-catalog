@@ -3,12 +3,13 @@ package swapi
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
+
+	"github.com/aallbrig/developer_town_interview/api/internal/fetch"
 )
 
 // DefaultBaseURL is the public swapi.tech API.
@@ -21,7 +22,7 @@ const (
 )
 
 // ErrResponse is returned when swapi.tech answers with something other than a page of Starships.
-var ErrResponse = errors.New("unexpected swapi response")
+var ErrResponse = fetch.ErrResponse
 
 // Client fetches Starship records from swapi.tech with plain net/http.
 type Client struct {
@@ -63,21 +64,12 @@ func (c Client) FetchRecords(ctx context.Context) ([]Record, error) {
 }
 
 func (c Client) fetchPage(ctx context.Context, pageURL string) (listPage, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, pageURL, http.NoBody)
+	body, _, err := fetch.Get(ctx, c.http, pageURL, maxBodyBytes)
 	if err != nil {
-		return listPage{}, fmt.Errorf("build swapi request: %w", err)
-	}
-	req.Header.Set("Accept", "application/json")
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return listPage{}, fmt.Errorf("get %s: %w", pageURL, err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		return listPage{}, fmt.Errorf("%w: %s answered %d", ErrResponse, pageURL, resp.StatusCode)
+		return listPage{}, err
 	}
 	var page listPage
-	err = json.NewDecoder(io.LimitReader(resp.Body, maxBodyBytes)).Decode(&page)
+	err = json.Unmarshal(body, &page)
 	if err != nil {
 		return listPage{}, fmt.Errorf("decode %s: %w", pageURL, err)
 	}

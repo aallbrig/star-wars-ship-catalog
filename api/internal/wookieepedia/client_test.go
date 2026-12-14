@@ -44,7 +44,7 @@ func fakeWiki(t *testing.T) *httptest.Server {
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api.php":
-			if r.URL.Query().Get("prop") != "pageimages" {
+			if r.URL.Query().Get("prop") != "revisions|pageimages" {
 				http.Error(w, "bad query", http.StatusBadRequest)
 
 				return
@@ -53,8 +53,10 @@ func fakeWiki(t *testing.T) *httptest.Server {
 			_, _ = w.Write([]byte(`{"query":{
 				"redirects":[{"from":"X-wing","to":"T-65 X-wing starfighter"}],
 				"pages":{
-					"1":{"title":"T-65 X-wing starfighter","thumbnail":{"source":"` + srv.URL + `/img/xwing.png"}},
-					"2":{"title":"Millennium Falcon","thumbnail":{"source":"` + srv.URL + `/img/html"}},
+					"1":{"title":"T-65 X-wing starfighter","thumbnail":{"source":"` + srv.URL + `/img/xwing.png"},
+						"revisions":[{"slots":{"main":{"*":"{{Starship class}}"}}}]},
+					"2":{"title":"Millennium Falcon","thumbnail":{"source":"` + srv.URL + `/img/html"},
+						"revisions":[{"slots":{"main":{"*":"falcon"}}}]},
 					"-1":{"title":"Nowhere","missing":""}}}}`))
 		case "/img/xwing.png":
 			w.Header().Set("Content-Type", "image/png")
@@ -71,34 +73,45 @@ func fakeWiki(t *testing.T) *httptest.Server {
 	return srv
 }
 
-func TestFetchPicturesKeepsWhatItCanGet(t *testing.T) {
+func TestFetchPagesKeepsWhatItCanGet(t *testing.T) {
 	t.Parallel()
 	srv := fakeWiki(t)
 	c := wookieepedia.NewClient(srv.URL, srv.Client())
-	pictures, err := c.FetchPictures(t.Context(), map[string]string{
+	pages, err := c.FetchPages(t.Context(), map[string]string{
 		"12": "X-wing", "10": "Millennium Falcon", "99": "Nowhere",
 	})
 	if !errors.Is(err, wookieepedia.ErrResponse) {
-		t.Errorf("err = %v, want ErrResponse for the HTML picture and the missing article", err)
+		t.Errorf("err = %v, want ErrResponse for the missing article", err)
 	}
-	if len(pictures) != 1 {
-		t.Fatalf("pictures = %+v, want only the X-wing", pictures)
+	if len(pages) != 2 || pages[0].StarshipID != "10" || pages[1].StarshipID != "12" {
+		t.Fatalf("pages = %+v, want the Falcon and the X-wing", pages)
 	}
-	p := pictures[0]
-	if p.StarshipID != "12" || p.CreditTitle != "T-65 X-wing starfighter" ||
-		p.CreditURL != srv.URL+"/wiki/T-65_X-wing_starfighter" || p.ContentType != "image/png" ||
-		string(p.Data) != "\x89PNG fake" {
-		t.Errorf("picture = %+v", p)
+	xwing := pages[1]
+	if xwing.Title != "T-65 X-wing starfighter" || xwing.Wikitext != "{{Starship class}}" ||
+		xwing.ImageURL != srv.URL+"/img/xwing.png" {
+		t.Errorf("x-wing page = %+v", xwing)
+	}
+
+	picture, err := c.FetchPicture(t.Context(), xwing)
+	if err != nil || picture.StarshipID != "12" || picture.CreditURL != srv.URL+"/wiki/T-65_X-wing_starfighter" ||
+		picture.ContentType != "image/png" || string(picture.Data) != "\x89PNG fake" {
+		t.Errorf("picture = %+v, %v", picture, err)
+	}
+	for _, p := range []wookieepedia.Page{pages[0], {Title: "No image"}} {
+		_, err = c.FetchPicture(t.Context(), p)
+		if !errors.Is(err, wookieepedia.ErrResponse) {
+			t.Errorf("%s: err = %v, want ErrResponse (HTML, or no image at all)", p.Title, err)
+		}
 	}
 }
 
-func TestFetchPicturesFailsWhenTheWikiIsDown(t *testing.T) {
+func TestFetchPagesFailsWhenTheWikiIsDown(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusServiceUnavailable)
 	}))
 	t.Cleanup(srv.Close)
-	_, err := wookieepedia.NewClient(srv.URL, srv.Client()).FetchPictures(t.Context(), wookieepedia.Pages)
+	_, err := wookieepedia.NewClient(srv.URL, srv.Client()).FetchPages(t.Context(), wookieepedia.Pages)
 	if !errors.Is(err, wookieepedia.ErrResponse) {
 		t.Errorf("err = %v, want ErrResponse", err)
 	}

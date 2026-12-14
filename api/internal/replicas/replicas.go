@@ -8,9 +8,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"slices"
+
+	"github.com/aallbrig/developer_town_interview/api/internal/fetch"
 )
 
 // Source is where one Starship's replica is published, and its credit.
@@ -41,13 +42,10 @@ var Sources = map[string]Source{
 	},
 }
 
-const (
-	maxReplicaBytes = 16 << 20
-	userAgent       = "starship-catalog-ingest/1.0"
-)
+const maxReplicaBytes = 16 << 20
 
 // ErrResponse is returned when a replica cannot be fetched or is not a glTF binary.
-var ErrResponse = errors.New("unexpected replica response")
+var ErrResponse = fetch.ErrResponse
 
 // Replica is a downloaded glTF binary and its credit.
 type Replica struct {
@@ -92,25 +90,9 @@ func (c Client) FetchReplicas(ctx context.Context, sources map[string]Source) ([
 }
 
 func (c Client) download(ctx context.Context, target string) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, http.NoBody)
+	data, _, err := fetch.Get(ctx, c.http, target, maxReplicaBytes)
 	if err != nil {
-		return nil, fmt.Errorf("build request: %w", err)
-	}
-	req.Header.Set("User-Agent", userAgent)
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("get %s: %w", target, err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%w: %s answered %d", ErrResponse, target, resp.StatusCode)
-	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxReplicaBytes+1))
-	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", target, err)
-	}
-	if len(data) > maxReplicaBytes {
-		return nil, fmt.Errorf("%w: %s is larger than %d bytes", ErrResponse, target, maxReplicaBytes)
+		return nil, err
 	}
 	if !bytes.HasPrefix(data, []byte("glTF")) {
 		return nil, fmt.Errorf("%w: %s is not a glTF binary", ErrResponse, target)

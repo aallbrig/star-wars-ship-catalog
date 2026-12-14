@@ -1,34 +1,46 @@
-// Package wookieepedia fetches each Starship's lead picture from Wookieepedia (a MediaWiki wiki)
-// with plain net/http: one query for every article's lead image, then one download per picture.
+// Package wookieepedia reads Starships' articles from Wookieepedia (starwars.fandom.com) through
+// its MediaWiki API: each article's wikitext, for Factions, and the picture it leads with. Text is
+// CC BY-SA; pictures are fetched at ingest for a non-commercial fan catalog and credited to their
+// article, never stored in the repository.
 package wookieepedia
 
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
 	"mime"
 	"net/http"
 	"net/url"
 	"slices"
 	"strings"
+
+	"github.com/aallbrig/developer_town_interview/api/internal/fetch"
 )
 
-// DefaultBaseURL is Wookieepedia.
+// DefaultBaseURL is Wookieepedia's origin.
 const DefaultBaseURL = "https://starwars.fandom.com"
 
 const (
+	pagesPerQuery   = 20
 	thumbWidth      = "800"
-	maxQueryBytes   = 2 << 20
+	maxQueryBytes   = 16 << 20
 	maxPictureBytes = 8 << 20
-	userAgent       = "starship-catalog-ingest/1.0"
 )
 
-// ErrResponse is returned when the wiki answers with something unexpected.
-var ErrResponse = errors.New("unexpected wookieepedia response")
+// ErrResponse is an answer that is not what was asked for: a failed request, a missing article
+// or picture, or a picture that is not an image.
+var ErrResponse = fetch.ErrResponse
 
-// Picture is one Starship's downloaded lead picture and the article it is credited to.
+// Page is one Starship's article: its title after redirects, its wikitext and its lead image.
+type Page struct {
+	StarshipID string
+	Title      string
+	Wikitext   string
+	// ImageURL is the lead image's thumbnail; "" when the article has none.
+	ImageURL string
+}
+
+// Picture is a Starship's picture, credited to the article it leads.
 type Picture struct {
 	StarshipID  string
 	CreditTitle string
@@ -38,15 +50,20 @@ type Picture struct {
 	Data        []byte
 }
 
-// Client talks to a MediaWiki at baseURL.
+// Client reads Wookieepedia.
 type Client struct {
 	baseURL string
 	http    *http.Client
 }
 
-// NewClient returns a Client for baseURL (DefaultBaseURL in production) using httpClient.
+// NewClient returns a Client for the wiki at baseURL.
 func NewClient(baseURL string, httpClient *http.Client) Client {
 	return Client{baseURL: strings.TrimSuffix(baseURL, "/"), http: httpClient}
+}
+
+type redirect struct {
+	From string `json:"from"`
+	To   string `json:"to"`
 }
 
 type queryResponse struct {
@@ -58,11 +75,18 @@ type queryResponse struct {
 			Thumbnail *struct {
 				Source string `json:"source"`
 			} `json:"thumbnail"`
+			Revisions []struct {
+				Slots struct {
+					Main struct {
+						Content string `json:"*"`
+					} `json:"main"`
+				} `json:"slots"`
+			} `json:"revisions"`
 		} `json:"pages"`
 	} `json:"query"`
 }
 
-// resolve follows title through the wiki's normalisation, then its redirect.
+// resolve follows a requested title through the wiki's normalisation and redirects.
 func resolve(title string, normalized, redirects []redirect) string {
 	for _, hops := range [][]redirect{normalized, redirects} {
 		for _, h := range hops {
@@ -75,68 +99,68 @@ func resolve(title string, normalized, redirects []redirect) string {
 	return title
 }
 
-type redirect struct {
-	From string `json:"from"`
-	To   string `json:"to"`
-}
-
-type lead struct {
-	title  string
-	source string
-}
-
-// FetchPictures downloads the lead picture of each article in pages (Starship id to article
-// title). It returns every picture it could get, with an error describing any it could not.
-func (c Client) FetchPictures(ctx context.Context, pages map[string]string) ([]Picture, error) {
-	leads, err := c.leadImages(ctx, pages)
-	if err != nil {
-		return nil, err
-	}
+// FetchPages reads the article for each Starship id in pages (id to title), a few per request.
+// It returns every article it got; one it could not get makes the error non-nil too.
+func (c Client) FetchPages(ctx context.Context, pages map[string]string) ([]Page, error) {
 	ids := make([]string, 0, len(pages))
 	for id := range pages {
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
-	var pictures []Picture
-	var errs []error
-	for _, id := range ids {
-		l, ok := leads[pages[id]]
-		if !ok {
-			errs = append(errs, fmt.Errorf("%w: no lead image for %q", ErrResponse, pages[id]))
-
-			continue
-		}
-		contentType, data, err := c.download(ctx, l.source)
+	var got []Page
+	var missing []string
+	for batch := range slices.Chunk(ids, pagesPerQuery) {
+		byID, err := c.fetchBatch(ctx, pages, batch)
 		if err != nil {
-			errs = append(errs, fmt.Errorf("starship %s: %w", id, err))
-
-			continue
+			return got, err
 		}
-		pictures = append(pictures, Picture{
-			StarshipID: id, CreditTitle: l.title, CreditURL: c.articleURL(l.title),
-			SourceURL: l.source, ContentType: contentType, Data: data,
-		})
+		for _, id := range batch {
+			if p, ok := byID[id]; ok {
+				got = append(got, p)
+			} else {
+				missing = append(missing, pages[id])
+			}
+		}
+	}
+	if len(missing) > 0 {
+		return got, fmt.Errorf("%w: no article for %s", ErrResponse, strings.Join(missing, ", "))
 	}
 
-	return pictures, errors.Join(errs...)
+	return got, nil
 }
 
-func (c Client) articleURL(title string) string {
-	return c.baseURL + "/wiki/" + url.PathEscape(strings.ReplaceAll(title, " ", "_"))
-}
-
-// leadImages maps each requested title to its article's lead image, following redirects.
-func (c Client) leadImages(ctx context.Context, pages map[string]string) (map[string]lead, error) {
-	titles := make([]string, 0, len(pages))
-	for _, t := range pages {
-		titles = append(titles, t)
+// FetchPicture downloads the picture a page leads with.
+func (c Client) FetchPicture(ctx context.Context, page Page) (Picture, error) {
+	if page.ImageURL == "" {
+		return Picture{}, fmt.Errorf("%w: %q has no lead image", ErrResponse, page.Title)
 	}
-	slices.Sort(titles)
+	data, contentType, err := fetch.Get(ctx, c.http, page.ImageURL, maxPictureBytes)
+	if err != nil {
+		return Picture{}, err
+	}
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	if err != nil || !strings.HasPrefix(mediaType, "image/") {
+		return Picture{}, fmt.Errorf("%w: %s is %q, not an image", ErrResponse, page.ImageURL, contentType)
+	}
+
+	return Picture{
+		StarshipID: page.StarshipID, CreditTitle: page.Title,
+		CreditURL: c.baseURL + "/wiki/" + url.PathEscape(strings.ReplaceAll(page.Title, " ", "_")),
+		SourceURL: page.ImageURL, ContentType: mediaType, Data: data,
+	}, nil
+}
+
+func (c Client) fetchBatch(ctx context.Context, pages map[string]string, ids []string) (map[string]Page, error) {
+	titles := make([]string, 0, len(ids))
+	for _, id := range ids {
+		titles = append(titles, pages[id])
+	}
 	q := url.Values{
-		"action": {"query"}, "format": {"json"}, "redirects": {"1"}, "prop": {"pageimages"},
-		"piprop": {"thumbnail"}, "pithumbsize": {thumbWidth}, "titles": {strings.Join(titles, "|")},
+		"action": {"query"}, "format": {"json"}, "redirects": {"1"}, "titles": {strings.Join(titles, "|")},
+		"prop": {"revisions|pageimages"}, "rvprop": {"content"}, "rvslots": {"main"},
+		"piprop": {"thumbnail"}, "pithumbsize": {thumbWidth},
 	}
-	body, _, err := c.get(ctx, c.baseURL+"/api.php?"+q.Encode(), maxQueryBytes)
+	body, _, err := fetch.Get(ctx, c.http, c.baseURL+"/api.php?"+q.Encode(), maxQueryBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -145,56 +169,24 @@ func (c Client) leadImages(ctx context.Context, pages map[string]string) (map[st
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrResponse, err)
 	}
-	byTitle := map[string]lead{}
+	byTitle := map[string]Page{}
 	for _, p := range resp.Query.Pages {
-		if p.Thumbnail != nil && p.Thumbnail.Source != "" {
-			byTitle[p.Title] = lead{title: p.Title, source: p.Thumbnail.Source}
+		if len(p.Revisions) == 0 {
+			continue
+		}
+		page := Page{Title: p.Title, Wikitext: p.Revisions[0].Slots.Main.Content}
+		if p.Thumbnail != nil {
+			page.ImageURL = p.Thumbnail.Source
+		}
+		byTitle[p.Title] = page
+	}
+	byID := map[string]Page{}
+	for _, id := range ids {
+		if p, ok := byTitle[resolve(pages[id], resp.Query.Normalized, resp.Query.Redirects)]; ok {
+			p.StarshipID = id
+			byID[id] = p
 		}
 	}
-	leads := map[string]lead{}
-	for _, t := range titles {
-		if l, ok := byTitle[resolve(t, resp.Query.Normalized, resp.Query.Redirects)]; ok {
-			leads[t] = l
-		}
-	}
 
-	return leads, nil
-}
-
-func (c Client) download(ctx context.Context, source string) (string, []byte, error) {
-	body, contentType, err := c.get(ctx, source, maxPictureBytes)
-	if err != nil {
-		return "", nil, err
-	}
-	mediaType, _, err := mime.ParseMediaType(contentType)
-	if err != nil || !strings.HasPrefix(mediaType, "image/") {
-		return "", nil, fmt.Errorf("%w: %s is %q, not an image", ErrResponse, source, contentType)
-	}
-
-	return mediaType, body, nil
-}
-
-func (c Client) get(ctx context.Context, target string, limit int64) ([]byte, string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, http.NoBody)
-	if err != nil {
-		return nil, "", fmt.Errorf("build request: %w", err)
-	}
-	req.Header.Set("User-Agent", userAgent)
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return nil, "", fmt.Errorf("get %s: %w", target, err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		return nil, "", fmt.Errorf("%w: %s answered %d", ErrResponse, target, resp.StatusCode)
-	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
-	if err != nil {
-		return nil, "", fmt.Errorf("read %s: %w", target, err)
-	}
-	if int64(len(body)) > limit {
-		return nil, "", fmt.Errorf("%w: %s is larger than %d bytes", ErrResponse, target, limit)
-	}
-
-	return body, resp.Header.Get("Content-Type"), nil
+	return byID, nil
 }

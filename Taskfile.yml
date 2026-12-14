@@ -164,9 +164,8 @@ tasks:
       - SKIP=no-commit-to-branch pre-commit run --all-files
 
   lint:openapi:
-    desc: Validate the OpenAPI document against the official 3.0 JSON Schema, then Redocly lint
+    desc: Redocly lint of the OpenAPI document (its struct rule checks it against the 3.0 schema)
     cmds:
-      - SKIP=no-commit-to-branch pre-commit run check-openapi-schema --all-files
       - npx --no-install redocly lint contract/openapi.yaml --format stylish
 
   lint:go:

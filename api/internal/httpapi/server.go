@@ -14,11 +14,9 @@ import (
 
 // Server answers the generated StrictServerInterface from the domain Catalog.
 type Server struct {
-	catalog  core.Catalog
-	repo     core.StarshipRepository
-	pictures core.PictureRepository
-	replicas core.ReplicaRepository
-	log      *slog.Logger
+	catalog core.Catalog
+	store   Store
+	log     *slog.Logger
 }
 
 // Store is everything the server reads: Starships, their pictures and their replicas.
@@ -32,7 +30,7 @@ var _ StrictServerInterface = Server{}
 
 // NewServer returns a Server over store.
 func NewServer(store Store, log *slog.Logger) Server {
-	return Server{catalog: core.NewCatalog(store), repo: store, pictures: store, replicas: store, log: log}
+	return Server{catalog: core.NewCatalog(store), store: store, log: log}
 }
 
 // pictureCache lets browsers keep a picture or replica for a day; both change only when ingest runs.
@@ -115,7 +113,7 @@ func toOptions(options []core.Option) []Option {
 func (s Server) GetStarshipPicture(
 	ctx context.Context, request GetStarshipPictureRequestObject,
 ) (GetStarshipPictureResponseObject, error) {
-	file, err := s.pictures.PictureFile(ctx, request.Id)
+	file, err := s.store.PictureFile(ctx, request.Id)
 	if errors.Is(err, core.ErrNoPicture) {
 		return GetStarshipPicture404ApplicationProblemPlusJSONResponse{
 			NotFoundApplicationProblemPlusJSONResponse(
@@ -142,7 +140,7 @@ func (s Server) GetStarshipPicture(
 func (s Server) GetStarshipReplica(
 	ctx context.Context, request GetStarshipReplicaRequestObject,
 ) (GetStarshipReplicaResponseObject, error) {
-	data, err := s.replicas.ReplicaFile(ctx, request.Id)
+	data, err := s.store.ReplicaFile(ctx, request.Id)
 	if errors.Is(err, core.ErrNoReplica) {
 		return GetStarshipReplica404ApplicationProblemPlusJSONResponse{
 			NotFoundApplicationProblemPlusJSONResponse(
@@ -180,7 +178,7 @@ func (Server) GetCurrentUser(
 
 // GetHealth implements GET /health: up when the store answers.
 func (s Server) GetHealth(ctx context.Context, _ GetHealthRequestObject) (GetHealthResponseObject, error) {
-	starships, err := s.repo.Starships(ctx)
+	starships, err := s.store.Starships(ctx)
 	if err != nil {
 		s.log.WarnContext(ctx, "health check failed", slog.Any("err", err))
 
