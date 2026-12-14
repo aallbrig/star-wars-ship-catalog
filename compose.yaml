@@ -1,0 +1,21 @@
+---
+# docker compose up --build, then open http://localhost:8080
+name: starship-catalog
+services:
+  gateway:
+    image: nginxinc/nginx-unprivileged:1.29-alpine
+    volumes:
+      - ./deploy/gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - 0.0.0.0:8080:8080
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_started
+  web:
+    build: ./web
+  api:
+    build: ./api
+    environment:
+      API_AUTH: insecure-dev

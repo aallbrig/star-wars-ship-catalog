@@ -18,6 +18,8 @@ tasks:
     desc: Install project dependencies and the pre-commit and pre-push git hooks
     cmds:
       - npm ci --no-fund --no-audit
+      - npm ci --prefix web --no-fund --no-audit
+      - go -C api mod download
       - pre-commit install --install-hooks
 
   doctor:
@@ -47,14 +49,78 @@ tasks:
     desc: All quality gates, no live services (also the pre-push hook)
     cmds:
       - task: lint
+      - task: codegen:check
       - task: test
       - task: vuln
+      - task: build
       - task: dev:check
+
+  build:
+    desc: Compile the API and bundle the web app
+    cmds:
+      - task: build:api
+      - task: build:web
+
+  build:api:
+    desc: Compile every Go package and command
+    dir: api
+    cmds:
+      - go build ./...
+
+  build:web:
+    desc: Type-check and bundle the web app
+    dir: web
+    cmds:
+      - npm run build --silent
+
+  codegen:
+    desc: Regenerate the Go server and the RTK Query hooks from contract/openapi.yaml
+    cmds:
+      - go -C api generate ./...
+      - npm run --prefix web codegen --silent
+
+  codegen:check:
+    desc: Fail when generated code no longer matches contract/openapi.yaml
+    cmds:
+      - task: codegen
+      - git diff --exit-code -- api/internal/httpapi/api.gen.go web/src/api/generated.ts
+
+  up:
+    desc: Build and start the whole stack with Docker Compose at http://localhost:8080
+    cmds:
+      - docker compose up --build --detach --wait
+      - echo "Open http://localhost:8080"
+
+  down:
+    desc: Stop the Compose stack
+    cmds:
+      - docker compose down
+
+  dev:api:
+    desc: Run the API natively on :8081 from the SWAPI snapshot (sites window pane)
+    dir: api
+    env:
+      API_AUTH: insecure-dev
+    cmds:
+      - watchexec -e go --watch . --restart -- go run ./cmd/api
+
+  dev:web:
+    desc: Run the Vite dev server on :5173, proxying /api to the native API (sites window pane)
+    dir: web
+    cmds:
+      - npx vite
 
   vuln:
     desc: Dependency vulnerability scans
     cmds:
       - task: vuln:go
+      - task: vuln:web
+
+  vuln:web:
+    desc: npm audit of the web app's production dependencies
+    dir: web
+    cmds:
+      - npm audit --omit=dev --audit-level=moderate
 
   vuln:go:
     desc: govulncheck the Go module (reachable stdlib and dependency vulnerabilities)
@@ -80,6 +146,15 @@ tasks:
     cmds:
       - golangci-lint run ./...
 
+  lint:web:
+    desc: Type-check, ESLint (strictTypeChecked), Prettier and knip on the web app
+    dir: web
+    cmds:
+      - npx tsc -b
+      - npx eslint . --max-warnings=0
+      - npx prettier --check .
+      - npx knip
+
   lint:sh:
     desc: shellcheck (enable=all) and shfmt drift check on shell scripts
     cmds:
@@ -91,6 +166,7 @@ tasks:
     cmds:
       - task: format:sh
       - task: format:go
+      - task: format:web
       - pre-commit run end-of-file-fixer --all-files || true
       - pre-commit run trailing-whitespace --all-files || true
 
@@ -99,6 +175,12 @@ tasks:
     dir: api
     cmds:
       - golangci-lint fmt ./...
+
+  format:web:
+    desc: Rewrite the web app with Prettier
+    dir: web
+    cmds:
+      - npx prettier --write .
 
   format:sh:
     desc: Rewrite shell scripts with shfmt
@@ -109,6 +191,7 @@ tasks:
     desc: All tests
     cmds:
       - task: test:go
+      - task: test:web
       - task: test:sh
 
   test:go:
@@ -116,6 +199,12 @@ tasks:
     dir: api
     cmds:
       - go test -race -count=1 ./...
+
+  test:web:
+    desc: Vitest component and unit tests
+    dir: web
+    cmds:
+      - npx vitest run
 
   test:sh:
     desc: bats tests for scripts and harness
@@ -141,6 +230,11 @@ tasks:
     desc: Re-run Go lint and tests on change (watch pane)
     cmds:
       - watchexec -e go,mod,yml --watch api --restart -- 'task lint:go && task test:go'
+
+  watch:web:
+    desc: Re-run web type-check and tests on change (watch pane)
+    cmds:
+      - watchexec -e ts,tsx,css --watch web/src --restart -- 'task lint:web && task test:web'
 
   watch:test:
     desc: Re-run tests on change (watch pane)

@@ -39,6 +39,9 @@ linters:
         # Test tables repeat literals for readability; tests are long and branchy by nature;
         # fake servers write test-controlled bytes.
         linters: [funlen, dupl, maintidx, gocognit, cyclop, goconst, gosec]
+      - path: internal/httpapi/doc\.go
+        # The generated api.gen.go carries a second, generic package doc; revive needs this one.
+        linters: [godoclint]
       - path: internal/swapi/record\.go
         # SWAPI's wire format is snake_case; these tags must match it.
         linters: [tagliatelle]
