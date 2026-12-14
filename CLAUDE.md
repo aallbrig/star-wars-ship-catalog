@@ -1,8 +1,15 @@
 # developer_town_interview
 
-DeveloperTown take-home: an authenticated web app listing SWAPI (swapi.tech) Starships in a
-`<table>`, filterable by Manufacturer via a `<select>`. .NET 10 BFF + React/TypeScript (Vite).
-The browser talks only to the BFF; only the BFF calls swapi.tech. No SWAPI client libraries.
+Take-home: an authenticated web app listing SWAPI (swapi.tech) Starships in a `<table>`,
+filterable by Manufacturer via a `<select>`. Go API + React/TypeScript (Vite, Redux Toolkit,
+RTK Query) behind an nginx gateway, all run locally with Docker Compose. An ingest job lands
+SWAPI data in SQLite and maps it into our own domain; the API never calls swapi.tech per request.
+No SWAPI client libraries.
+
+## Public-safe
+
+This repo will be made public. Treat every commit, issue, PR and comment as already public: no
+secrets, no personal details, no verbatim copy of the take-home prompt, no names of people.
 
 ## Working here
 
