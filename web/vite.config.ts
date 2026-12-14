@@ -8,6 +8,11 @@ const apiTarget = process.env["VITE_API_TARGET"] ?? "http://127.0.0.1:8081";
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    // The only chunk past Vite's 500 kB default is three.js in ReplicaViewer (about 660 kB),
+    // loaded lazily and only behind the ship-replicas flag; the app's own entry is about 450 kB.
+    chunkSizeWarningLimit: 700,
+  },
   server: {
     // All interfaces, so a phone on the same network can load http://<laptop-ip>:5173 and
     // live-reload while developing.
