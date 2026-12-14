@@ -108,7 +108,7 @@ tasks:
     desc: Run the Vite dev server on :5173, proxying /api to the native API (sites window pane)
     dir: web
     cmds:
-      - npx vite
+      - npx vite --host 0.0.0.0
 
   vuln:
     desc: Dependency vulnerability scans

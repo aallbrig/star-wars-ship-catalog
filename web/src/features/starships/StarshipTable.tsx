@@ -1,51 +1,89 @@
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Starship } from "../../api/generated";
 import { formatCount, formatMeasure, formatRange } from "./format";
 
 interface Props {
   starships: readonly Starship[];
+  onOpen: (starship: Starship) => void;
 }
 
-export function StarshipTable({ starships }: Props) {
+const wide = "d-none d-md-table-cell";
+
+export function StarshipTable({ starships, onOpen }: Props) {
+  const reduceMotion = useReducedMotion() === true;
   return (
     <div className="table-responsive shadow-sm rounded bg-body">
-      <table className="table table-striped table-hover align-middle mb-0 starship-table">
+      <table className="table table-hover align-middle mb-0 starship-table">
         <thead className="table-dark">
           <tr>
             <th scope="col">Name</th>
-            <th scope="col">Model</th>
-            <th scope="col">Class</th>
-            <th scope="col">Manufacturer</th>
-            <th scope="col" className="numeric">
+            <th scope="col" className={wide}>
+              Model
+            </th>
+            <th scope="col" className={wide}>
+              Class
+            </th>
+            <th scope="col" className={wide}>
+              Manufacturer
+            </th>
+            <th scope="col" className={`numeric ${wide}`}>
               Crew
             </th>
-            <th scope="col" className="numeric">
+            <th scope="col" className={`numeric ${wide}`}>
               Passengers
             </th>
-            <th scope="col" className="numeric">
+            <th scope="col" className={`numeric ${wide}`}>
               Cost (credits)
             </th>
             <th scope="col" className="numeric">
               Length (m)
             </th>
-            <th scope="col" className="numeric">
+            <th scope="col" className={`numeric ${wide}`}>
               Hyperdrive
             </th>
           </tr>
         </thead>
         <tbody>
-          {starships.map((s) => (
-            <tr key={s.id}>
-              <th scope="row">{s.name}</th>
-              <td>{s.model}</td>
-              <td>{s.starshipClass}</td>
-              <td>{s.manufacturerCredit}</td>
-              <td className="numeric">{formatRange(s.crew)}</td>
-              <td className="numeric">{formatRange(s.passengers)}</td>
-              <td className="numeric">{formatCount(s.costInCredits)}</td>
-              <td className="numeric">{formatMeasure(s.lengthMeters)}</td>
-              <td className="numeric">{formatMeasure(s.hyperdriveRating)}</td>
-            </tr>
-          ))}
+          <AnimatePresence initial={false} mode="popLayout">
+            {starships.map((s) => (
+              <motion.tr
+                key={s.id}
+                layout={!reduceMotion}
+                initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduceMotion ? {} : { opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="starship-row"
+                onClick={() => {
+                  onOpen(s);
+                }}
+              >
+                <th scope="row">
+                  <button
+                    type="button"
+                    className="btn btn-link p-0 text-start fw-semibold text-body text-decoration-none"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpen(s);
+                    }}
+                  >
+                    {s.name}
+                  </button>
+                  <div className="d-md-none small text-body-secondary fw-normal">
+                    {s.starshipClass} · {s.manufacturers.map((m) => m.name).join(", ")}
+                  </div>
+                </th>
+                <td className={wide}>{s.model}</td>
+                <td className={wide}>{s.starshipClass}</td>
+                <td className={wide}>{s.manufacturerCredit}</td>
+                <td className={`numeric ${wide}`}>{formatRange(s.crew)}</td>
+                <td className={`numeric ${wide}`}>{formatRange(s.passengers)}</td>
+                <td className={`numeric ${wide}`}>{formatCount(s.costInCredits)}</td>
+                <td className="numeric">{formatMeasure(s.lengthMeters)}</td>
+                <td className={`numeric ${wide}`}>{formatMeasure(s.hyperdriveRating)}</td>
+              </motion.tr>
+            ))}
+          </AnimatePresence>
         </tbody>
       </table>
     </div>
