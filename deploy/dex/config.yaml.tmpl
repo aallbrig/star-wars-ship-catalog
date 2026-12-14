@@ -1,0 +1,36 @@
+{{- /* Rendered by the Dex image's entrypoint (gomplate) at start-up. */ -}}
+# Identity provider for local use: one static user, no external connectors.
+# The issuer is a fixed string; browsers reach Dex through the gateway at <origin>/dex.
+issuer: {{ getenv "DEX_ISSUER" "http://localhost:8080/dex" }}
+
+storage:
+  type: memory
+
+web:
+  http: 0.0.0.0:5556
+
+frontend:
+  issuer: Starship Catalog
+  theme: dark
+
+oauth2:
+  skipApprovalScreen: true
+  responseTypes: [code]
+
+enablePasswordDB: true
+
+staticPasswords:
+  # Demo login, documented in the README: luke@rebellion.example / usetheforce
+  - email: luke@rebellion.example
+    hash: "$2a$10$PUrQ7PcoFmMjekrixAxR3.NVGK92CsGE5bfZLolBKuqU/Ej7KltLa"
+    username: Luke Skywalker
+    userID: 7f8a2c1e-0b4d-4e7a-9c3f-luke00000001
+
+staticClients:
+  - id: starship-catalog
+    name: Starship Catalog
+    secret: {{ getenv "OAUTH2_CLIENT_SECRET" "dev-only-client-secret" }}
+    redirectURIs:
+{{- range (getenv "PUBLIC_ORIGINS" "http://localhost:8080" | strings.Split ",") }}
+      - {{ . }}/oauth2/callback
+{{- end }}

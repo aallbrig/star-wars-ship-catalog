@@ -1,4 +1,5 @@
 import { StarshipsPage } from "./features/starships/StarshipsPage";
+import { UserMenu } from "./features/session/UserMenu";
 
 export function App() {
   return (
@@ -6,6 +7,7 @@ export function App() {
       <nav className="navbar bg-dark" data-bs-theme="dark">
         <div className="container">
           <span className="navbar-brand mb-0 h1">Starship Catalog</span>
+          <UserMenu />
         </div>
       </nav>
       <main className="container py-4">

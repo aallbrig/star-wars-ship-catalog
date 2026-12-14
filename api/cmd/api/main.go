@@ -16,6 +16,7 @@ import (
 	"github.com/aallbrig/developer_town_interview/api/internal/core"
 	"github.com/aallbrig/developer_town_interview/api/internal/httpapi"
 	"github.com/aallbrig/developer_town_interview/api/internal/memstore"
+	"github.com/aallbrig/developer_town_interview/api/internal/oidcauth"
 	"github.com/aallbrig/developer_town_interview/api/internal/swapi"
 )
 
@@ -138,6 +139,14 @@ func openRepository() (core.StarshipRepository, error) {
 // authenticator picks how requests are authenticated (API_AUTH).
 func authenticator(log *slog.Logger) (httpapi.Authenticator, error) {
 	switch mode := env("API_AUTH", ""); mode {
+	case "oidc":
+		issuer, jwks, client := os.Getenv("OIDC_ISSUER"), os.Getenv("OIDC_JWKS_URL"), os.Getenv("OIDC_CLIENT_ID")
+		if issuer == "" || jwks == "" || client == "" {
+			return nil, fmt.Errorf("%w: OIDC_ISSUER, OIDC_JWKS_URL and OIDC_CLIENT_ID are required", errAuthMode)
+		}
+		log.Info("authenticating with OIDC ID tokens", slog.String("issuer", issuer))
+
+		return oidcauth.New(context.Background(), issuer, jwks, client), nil
 	case "insecure-dev":
 		log.Warn("API_AUTH=insecure-dev: every request is the demo user; never use outside development")
 
