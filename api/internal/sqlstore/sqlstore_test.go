@@ -28,6 +28,7 @@ var fleet = []core.Starship{
 		ManufacturerCredit: "Kuat Drive Yards, Fondor Shipyards",
 		Manufacturers:      core.ParseManufacturerCredit("Kuat Drive Yards, Fondor Shipyards"),
 		Crew:               &core.Range{Min: 279144, Max: 279144},
+		Factions:           []core.Faction{{ID: "galactic-empire", Name: "Galactic Empire"}},
 		Passengers:         &core.Range{Min: 38000, Max: 38000},
 		CostInCredits:      new(int64(1143350000)), LengthMeters: new(19000.0), HyperdriveRating: new(2.0),
 	},

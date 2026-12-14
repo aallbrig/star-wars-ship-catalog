@@ -2,8 +2,75 @@ body {
   background: var(--bs-tertiary-bg);
 }
 
-.filter {
-  width: min(100%, 22rem);
+.filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  align-items: end;
+  width: min(100%, 40rem);
+}
+
+@media (max-width: 575.98px) {
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.clear-filters {
+  grid-column: 1 / -1;
+  justify-self: end;
+  padding: 0;
+}
+
+.row-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.9rem;
+  margin-top: 0.25rem;
+}
+
+.row-stats dt {
+  display: inline;
+  font-weight: 400;
+  color: var(--bs-secondary-color);
+}
+
+.row-stats dt::after {
+  content: " ";
+}
+
+.row-stats dd {
+  display: inline;
+  margin: 0;
+  font-weight: 600;
+  color: var(--bs-body-color);
+}
+
+.row-factions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.35rem;
+}
+
+.row-factions .badge {
+  font-weight: 500;
+  color: var(--bs-secondary-color);
+}
+
+.mobile-menu {
+  position: absolute;
+  inset: 100% 0 auto;
+  z-index: 1050;
+  display: grid;
+  gap: 1rem;
+  padding: 1rem 1.25rem 1.25rem;
+  background: var(--bs-dark);
+  box-shadow: 0 0.75rem 1.5rem rgb(0 0 0 / 35%);
+}
+
+.mobile-menu-flag a:not(.btn) {
+  color: #cfe3ff;
 }
 
 .starship-table thead th {

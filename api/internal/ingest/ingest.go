@@ -1,6 +1,7 @@
-// Package ingest moves Starships from a source into the catalog store: it lands the source's raw
-// payloads untouched, then maps them into the domain. Mapping reads only landed payloads, so it
-// can be re-run (Remap) after a mapping rule changes without fetching again.
+// Package ingest moves Starships from sources into the catalog store: it lands each source's raw
+// payloads (SWAPI's records, each Starship's Wookieepedia article) untouched, then maps them into
+// the domain. Mapping reads only landed payloads, so it can be re-run (Remap) after a mapping rule
+// changes without fetching again.
 package ingest
 
 import (
@@ -12,6 +13,7 @@ import (
 	"github.com/aallbrig/developer_town_interview/api/internal/core"
 	"github.com/aallbrig/developer_town_interview/api/internal/sqlstore"
 	"github.com/aallbrig/developer_town_interview/api/internal/swapi"
+	"github.com/aallbrig/developer_town_interview/api/internal/wookieepedia"
 )
 
 // Source yields raw SWAPI Starship records.
@@ -25,6 +27,7 @@ type Store interface {
 	RawRecords(ctx context.Context) ([]sqlstore.RawRecord, error)
 	LatestRunID(ctx context.Context) (int64, error)
 	ReplaceCatalog(ctx context.Context, runID int64, starships []core.Starship) error
+	RawArticles(ctx context.Context) (map[string]sqlstore.RawArticle, error)
 }
 
 // NamedSource is a Source with a name recorded on the ingest run.
@@ -105,6 +108,15 @@ func mapLanded(ctx context.Context, store Store, runID int64) (Result, error) {
 	starships, err := swapi.Map(records)
 	if err != nil {
 		return Result{}, fmt.Errorf("map: %w", err)
+	}
+	articles, err := store.RawArticles(ctx)
+	if err != nil {
+		return Result{}, fmt.Errorf("read landed articles: %w", err)
+	}
+	for i := range starships {
+		if a, ok := articles[starships[i].ID]; ok {
+			starships[i].Factions = wookieepedia.Factions(a.Wikitext)
+		}
 	}
 	err = store.ReplaceCatalog(ctx, runID, starships)
 	if err != nil {

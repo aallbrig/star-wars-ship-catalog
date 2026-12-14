@@ -26,6 +26,8 @@ type Starship struct {
 	CostInCredits    *int64
 	LengthMeters     *float64
 	HyperdriveRating *float64
+	// Factions are the major powers that flew the Starship, in the order they took it up.
+	Factions []Faction
 	// Picture is nil when no picture of the Starship is known.
 	Picture *Picture
 	// Replica is nil when no 3D model of the Starship is known.

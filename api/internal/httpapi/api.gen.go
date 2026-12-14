@@ -38,6 +38,37 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Faction A major power that flew Starships, read from each Starship's Wookieepedia article.
+type Faction struct {
+	// Id Stable slug identifying one Faction.
+	//
+	// Example: galactic-empire
+	Id FactionId `json:"id"`
+
+	// Name Example: Galactic Empire
+	Name          string `json:"name"`
+	StarshipCount int32  `json:"starshipCount"`
+}
+
+// FactionId Stable slug identifying one Faction.
+//
+// Example: galactic-empire
+type FactionId = string
+
+// FactionList defines model for FactionList.
+type FactionList struct {
+	Items []Faction `json:"items"`
+}
+
+// FactionRef defines model for FactionRef.
+type FactionRef struct {
+	// Id Stable slug identifying one Faction.
+	//
+	// Example: galactic-empire
+	Id   FactionId `json:"id"`
+	Name string    `json:"name"`
+}
+
 // Health defines model for Health.
 type Health struct {
 	// Starships Starships in the store.
@@ -132,8 +163,11 @@ type Starship struct {
 	CostInCredits *int64 `json:"costInCredits"`
 
 	// Crew Null when SWAPI says unknown.
-	Crew             *Range   `json:"crew"`
-	HyperdriveRating *float64 `json:"hyperdriveRating"`
+	Crew *Range `json:"crew"`
+
+	// Factions Factions that flew the Starship, in the order they took it up.
+	Factions         []FactionRef `json:"factions"`
+	HyperdriveRating *float64     `json:"hyperdriveRating"`
 
 	// Id The SWAPI uid.
 	//
@@ -186,12 +220,18 @@ type Unauthorized = Problem
 
 // ListStarshipsParams defines parameters for ListStarships.
 type ListStarshipsParams struct {
-	// Manufacturer A Manufacturer id; omit it for every Starship.
+	// Manufacturer A Manufacturer id; omit it for every Manufacturer.
 	Manufacturer *ManufacturerId `form:"manufacturer,omitempty" json:"manufacturer,omitempty"`
+
+	// Faction A Faction id; omit it for every Faction. Combines with manufacturer.
+	Faction *FactionId `form:"faction,omitempty" json:"faction,omitempty"`
 }
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListFactions List every Faction that flew at least one Starship
+	// (GET /factions)
+	ListFactions(w http.ResponseWriter, r *http.Request)
 	// GetHealth Liveness and readiness of the API and its store
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -201,7 +241,7 @@ type ServerInterface interface {
 	// GetCurrentUser The signed-in user
 	// (GET /me)
 	GetCurrentUser(w http.ResponseWriter, r *http.Request)
-	// ListStarships List Starships, optionally only those built by one Manufacturer
+	// ListStarships List Starships, optionally narrowed by Manufacturer and Faction
 	// (GET /starships)
 	ListStarships(w http.ResponseWriter, r *http.Request, params ListStarshipsParams)
 	// GetStarshipPicture A Starship's picture
@@ -220,6 +260,20 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListFactions operation middleware
+func (siw *ServerInterfaceWrapper) ListFactions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFactions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetHealth operation middleware
 func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Request) {
@@ -281,6 +335,19 @@ func (siw *ServerInterfaceWrapper) ListStarships(w http.ResponseWriter, r *http.
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "manufacturer"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "manufacturer", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "faction" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "faction", r.URL.Query(), &params.Faction, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "faction"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "faction", Err: err})
 		}
 		return
 	}
@@ -471,6 +538,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/starships", wrapper.ListStarships)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/starships/{id}/picture", wrapper.GetStarshipPicture)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/starships/{id}/replica", wrapper.GetStarshipReplica)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/factions", wrapper.ListFactions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/manufacturers", wrapper.ListManufacturers)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me", wrapper.GetCurrentUser)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/health", wrapper.GetHealth)
@@ -485,6 +553,59 @@ type InternalErrorApplicationProblemPlusJSONResponse Problem
 type NotFoundApplicationProblemPlusJSONResponse Problem
 
 type UnauthorizedApplicationProblemPlusJSONResponse Problem
+
+type ListFactionsRequestObject struct {
+}
+
+type ListFactionsResponseObject interface {
+	VisitListFactionsResponse(w http.ResponseWriter) error
+}
+
+type ListFactions200JSONResponse FactionList
+
+func (response ListFactions200JSONResponse) VisitListFactionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFactions401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListFactions401ApplicationProblemPlusJSONResponse) VisitListFactionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFactions500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response ListFactions500ApplicationProblemPlusJSONResponse) VisitListFactionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type GetHealthRequestObject struct {
 }
@@ -896,6 +1017,9 @@ func (response GetStarshipReplica500ApplicationProblemPlusJSONResponse) VisitGet
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// ListFactions List every Faction that flew at least one Starship
+	// (GET /factions)
+	ListFactions(ctx context.Context, request ListFactionsRequestObject) (ListFactionsResponseObject, error)
 	// GetHealth Liveness and readiness of the API and its store
 	// (GET /health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -905,7 +1029,7 @@ type StrictServerInterface interface {
 	// GetCurrentUser The signed-in user
 	// (GET /me)
 	GetCurrentUser(ctx context.Context, request GetCurrentUserRequestObject) (GetCurrentUserResponseObject, error)
-	// ListStarships List Starships, optionally only those built by one Manufacturer
+	// ListStarships List Starships, optionally narrowed by Manufacturer and Faction
 	// (GET /starships)
 	ListStarships(ctx context.Context, request ListStarshipsRequestObject) (ListStarshipsResponseObject, error)
 	// GetStarshipPicture A Starship's picture
@@ -956,6 +1080,30 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// ListFactions operation middleware
+func (sh *strictHandler) ListFactions(w http.ResponseWriter, r *http.Request) {
+	var request ListFactionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListFactions(ctx, request.(ListFactionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListFactions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListFactionsResponseObject); ok {
+		if err := validResponse.VisitListFactionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // GetHealth operation middleware
@@ -1113,46 +1261,50 @@ func (sh *strictHandler) GetStarshipReplica(w http.ResponseWriter, r *http.Reque
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -1,7 +1,8 @@
 // Command ingest lands SWAPI's Starships in the catalog database and maps them into the domain.
 //
 //	ingest         fetch swapi.tech (falling back to INGEST_SNAPSHOT), land raw, map, then fetch
-//	               pictures from Wookieepedia and replicas (best effort; INGEST_PICTURES=off skips both)
+//	               articles (for Factions) and pictures from Wookieepedia, and replicas (best effort;
+//	               INGEST_ENRICH=off skips all three)
 //	ingest remap   map the already-landed payloads again, without fetching
 package main
 
@@ -64,7 +65,7 @@ func run(ctx context.Context, log *slog.Logger, args []string) error {
 			sources = append(sources, ingest.NamedSource{Name: "snapshot", Source: swapi.SnapshotFile{Path: snapshot}})
 		}
 		res, err = ingest.Run(ctx, store, log, sources...)
-		if err == nil && os.Getenv("INGEST_PICTURES") != "off" {
+		if err == nil && os.Getenv("INGEST_ENRICH") != "off" {
 			err = fetchPictures(ctx, store, log)
 		}
 	default:
@@ -87,6 +88,11 @@ func fetchPictures(ctx context.Context, store *sqlstore.Store, log *slog.Logger)
 	wiki := wookieepedia.NewClient(
 		env("WOOKIEEPEDIA_BASE_URL", wookieepedia.DefaultBaseURL), &http.Client{Timeout: fetchTimeout},
 	)
+	res, err := ingest.Articles(ctx, store, wiki, wookieepedia.Pages, log)
+	if err != nil {
+		return fmt.Errorf("articles: %w", err)
+	}
+	log.Info("factions mapped from articles", slog.Int("starships", res.Starships))
 	n, err := ingest.Pictures(ctx, store, wiki, wookieepedia.Pages, log)
 	if err != nil {
 		return fmt.Errorf("pictures: %w", err)

@@ -27,17 +27,25 @@ paths:
     get:
       operationId: listStarships
       tags: [starships]
-      summary: List Starships, optionally only those built by one Manufacturer
+      summary: List Starships, optionally narrowed by Manufacturer and Faction
       parameters:
         - name: manufacturer
           in: query
           required: false
-          description: A Manufacturer id; omit it for every Starship.
+          description: A Manufacturer id; omit it for every Manufacturer.
           schema:
             $ref: '#/components/schemas/ManufacturerId'
+        - name: faction
+          in: query
+          required: false
+          description: A Faction id; omit it for every Faction. Combines with manufacturer.
+          schema:
+            $ref: '#/components/schemas/FactionId'
       responses:
         '200':
-          description: The matching Starships, ordered by name.
+          description: >-
+            The matching Starships, smallest first (by length; unknown lengths last, then by
+            name).
           content:
             application/json:
               schema:
@@ -116,6 +124,22 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /factions:
+    get:
+      operationId: listFactions
+      tags: [starships]
+      summary: List every Faction that flew at least one Starship
+      responses:
+        '200':
+          description: Factions, most Starships first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FactionList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
   /manufacturers:
@@ -219,6 +243,42 @@ components:
           type: integer
           format: int32
           minimum: 1
+    FactionId:
+      type: string
+      description: Stable slug identifying one Faction.
+      pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+      example: galactic-empire
+    Faction:
+      type: object
+      description: >-
+        A major power that flew Starships, read from each Starship's Wookieepedia article.
+      required: [id, name, starshipCount]
+      properties:
+        id:
+          $ref: '#/components/schemas/FactionId'
+        name:
+          type: string
+          example: Galactic Empire
+        starshipCount:
+          type: integer
+          format: int32
+          minimum: 1
+    FactionRef:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          $ref: '#/components/schemas/FactionId'
+        name:
+          type: string
+    FactionList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Faction'
     ManufacturerRef:
       type: object
       required: [id, name]
@@ -264,6 +324,7 @@ components:
         - costInCredits
         - lengthMeters
         - hyperdriveRating
+        - factions
         - picture
         - replica
       properties:
@@ -309,6 +370,11 @@ components:
           type: number
           format: double
           nullable: true
+        factions:
+          type: array
+          description: Factions that flew the Starship, in the order they took it up.
+          items:
+            $ref: '#/components/schemas/FactionRef'
         picture:
           type: object
           nullable: true

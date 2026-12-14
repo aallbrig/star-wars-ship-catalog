@@ -10,14 +10,29 @@ import { StarshipsPage } from "./StarshipsPage";
 
 const kuat = { id: "kuat-drive-yards", name: "Kuat Drive Yards" };
 const incom = { id: "incom-corporation", name: "Incom Corporation" };
+const empire = { id: "galactic-empire", name: "Galactic Empire" };
+const rebels = { id: "rebel-alliance", name: "Rebel Alliance" };
 const fleet: Starship[] = [
-  starship({ id: "15", name: "Executor", manufacturers: [kuat], manufacturerCredit: kuat.name }),
-  starship({ id: "12", name: "X-wing", manufacturers: [incom], manufacturerCredit: incom.name }),
+  starship({
+    id: "15",
+    name: "Executor",
+    manufacturers: [kuat],
+    manufacturerCredit: kuat.name,
+    factions: [empire],
+  }),
+  starship({
+    id: "12",
+    name: "X-wing",
+    manufacturers: [incom],
+    manufacturerCredit: incom.name,
+    factions: [rebels],
+  }),
   starship({
     id: "3",
     name: "Star Destroyer",
     manufacturers: [kuat],
     manufacturerCredit: kuat.name,
+    factions: [empire, rebels],
   }),
 ];
 
@@ -31,10 +46,23 @@ function serveCatalog() {
         ],
       }),
     ),
+    http.get("*/api/factions", () =>
+      HttpResponse.json({
+        items: [
+          { ...empire, starshipCount: 2 },
+          { ...rebels, starshipCount: 2 },
+        ],
+      }),
+    ),
     http.get("*/api/starships", ({ request }) => {
-      const id = new URL(request.url).searchParams.get("manufacturer");
-      const items =
-        id === null ? fleet : fleet.filter((s) => s.manufacturers.some((m) => m.id === id));
+      const params = new URL(request.url).searchParams;
+      const manufacturer = params.get("manufacturer");
+      const faction = params.get("faction");
+      const items = fleet.filter(
+        (s) =>
+          (manufacturer === null || s.manufacturers.some((m) => m.id === manufacturer)) &&
+          (faction === null || s.factions.some((f) => f.id === faction)),
+      );
       return HttpResponse.json({ items, total: fleet.length });
     }),
   );
@@ -80,6 +108,30 @@ describe("StarshipsPage", () => {
     expect(window.location.search).toBe("?manufacturer=kuat-drive-yards");
 
     await user.selectOptions(select, "");
+    await screen.findByRole("status", { name: "Showing 3 of 3 Starships" });
+    expect(window.location.search).toBe("");
+  });
+
+  it("combines Manufacturer and Faction, explains no match, and clears both", async () => {
+    serveCatalog();
+    const user = userEvent.setup();
+    renderWithStore(<StarshipsPage />);
+    const factionSelect = await screen.findByRole("combobox", { name: "Faction" });
+    await screen.findByRole("option", { name: "Galactic Empire (2)" });
+
+    await user.selectOptions(factionSelect, "galactic-empire");
+    await screen.findByRole("status", { name: "Showing 2 of 3 Starships" });
+    await expectRows(["Executor", "Star Destroyer"]);
+
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Manufacturer" }),
+      "incom-corporation",
+    );
+    await screen.findByRole("status", { name: "Showing 0 of 3 Starships" });
+    expect(screen.getByText("No Starships match these filters.")).toBeInTheDocument();
+    expect(window.location.search).toBe("?faction=galactic-empire&manufacturer=incom-corporation");
+
+    await user.click(screen.getAllByRole("button", { name: "Clear filters" })[0] ?? factionSelect);
     await screen.findByRole("status", { name: "Showing 3 of 3 Starships" });
     expect(window.location.search).toBe("");
   });

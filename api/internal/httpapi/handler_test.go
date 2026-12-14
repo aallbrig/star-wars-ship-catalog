@@ -291,3 +291,32 @@ type withReplica struct {
 }
 
 func (withReplica) ReplicaFile(context.Context, string) ([]byte, error) { return []byte("glTF"), nil }
+
+func TestFactions(t *testing.T) {
+	t.Parallel()
+	resp, body := serve(t, snapshotRepo(t), luke, "/api/factions")
+	expect(t, resp, http.StatusOK, "application/json")
+	if list := decode[httpapi.FactionList](t, body); len(list.Items) != 0 {
+		t.Errorf("snapshot without articles has factions: %+v", list.Items)
+	}
+	resp, _ = serve(t, snapshotRepo(t), luke, "/api/starships?faction=galactic-empire")
+	expect(t, resp, http.StatusBadRequest, "application/problem+json")
+	resp, _ = serve(t, snapshotRepo(t), luke, "/api/starships?faction=Not_A_Slug")
+	expect(t, resp, http.StatusBadRequest, "application/problem+json")
+}
+
+func TestListStarshipsSmallestFirst(t *testing.T) {
+	t.Parallel()
+	_, body := serve(t, snapshotRepo(t), luke, "/api/starships")
+	list := decode[httpapi.StarshipList](t, body)
+	last := -1.0
+	for _, s := range list.Items {
+		if s.LengthMeters == nil {
+			continue
+		}
+		if *s.LengthMeters < last {
+			t.Fatalf("%s (%v m) listed after a %v m ship", s.Name, *s.LengthMeters, last)
+		}
+		last = *s.LengthMeters
+	}
+}
