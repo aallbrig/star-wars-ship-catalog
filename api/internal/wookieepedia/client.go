@@ -27,6 +27,10 @@ const (
 	maxPictureBytes = 8 << 20
 )
 
+// rasterTypes are the picture formats kept. The API serves pictures from its own origin, so a
+// format that can carry script (SVG) is refused.
+var rasterTypes = []string{"image/png", "image/jpeg", "image/gif", "image/webp"}
+
 // ErrResponse is an answer that is not what was asked for: a failed request, a missing article
 // or picture, or a picture that is not an image.
 var ErrResponse = fetch.ErrResponse
@@ -139,8 +143,8 @@ func (c Client) FetchPicture(ctx context.Context, page Page) (Picture, error) {
 		return Picture{}, err
 	}
 	mediaType, _, err := mime.ParseMediaType(contentType)
-	if err != nil || !strings.HasPrefix(mediaType, "image/") {
-		return Picture{}, fmt.Errorf("%w: %s is %q, not an image", ErrResponse, page.ImageURL, contentType)
+	if err != nil || !slices.Contains(rasterTypes, mediaType) {
+		return Picture{}, fmt.Errorf("%w: %s is %q, not a raster image", ErrResponse, page.ImageURL, contentType)
 	}
 
 	return Picture{

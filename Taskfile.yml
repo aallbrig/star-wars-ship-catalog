@@ -95,6 +95,7 @@ tasks:
     env:
       PUBLIC_ORIGINS: '{{.ORIGINS}}'
     cmds:
+      - ./scripts/secrets.sh
       - docker compose up --build --detach --wait --force-recreate gateway oauth2-proxy dex ingest api web
       - 'echo "Sign in as luke@rebellion.example / usetheforce at any of: {{.ORIGINS}}"'
 
@@ -130,6 +131,8 @@ tasks:
     dir: api
     env:
       API_AUTH: insecure-dev
+      # Unauthenticated in this mode, so reachable from this machine only (Vite proxies to it).
+      API_ADDR: 127.0.0.1:8081
     cmds:
       - watchexec -e go --watch . --restart -- go run ./cmd/api
 

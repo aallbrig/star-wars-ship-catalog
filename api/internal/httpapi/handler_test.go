@@ -88,6 +88,7 @@ func snapshotRepo(t *testing.T) memstore.Store {
 type response struct {
 	status      int
 	contentType string
+	header      http.Header
 }
 
 func serve(
@@ -106,7 +107,7 @@ func serve(
 		t.Fatal(err)
 	}
 
-	return response{status: rec.Code, contentType: rec.Header().Get("Content-Type")}, body
+	return response{status: rec.Code, contentType: rec.Header().Get("Content-Type"), header: rec.Header()}, body
 }
 
 func decode[T any](t *testing.T, body []byte) T {
@@ -180,6 +181,17 @@ func TestProtectedRoutesRequireAUser(t *testing.T) {
 			resp, _ := serve(t, snapshotRepo(t), rejectAll{}, target)
 			expect(t, resp, http.StatusUnauthorized, "application/problem+json")
 		})
+	}
+}
+
+func TestResponsesCannotRunAsPages(t *testing.T) {
+	t.Parallel()
+	for _, target := range []string{"/api/starships/12/picture", "/api/starships", "/api/nope"} {
+		resp, _ := serve(t, withPicture{snapshotRepo(t)}, luke, target)
+		if csp := resp.header.Get("Content-Security-Policy"); !strings.Contains(csp, "sandbox") ||
+			!strings.Contains(csp, "default-src 'none'") || resp.header.Get("X-Content-Type-Options") != "nosniff" {
+			t.Errorf("%s: CSP %q, nosniff %q", target, csp, resp.header.Get("X-Content-Type-Options"))
+		}
 	}
 }
 

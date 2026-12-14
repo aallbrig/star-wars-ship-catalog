@@ -1,6 +1,7 @@
 ---
-# docker compose up --build, then open http://localhost:8080 (or task up, which also allows
-# this machine's LAN address and hostname.local so a phone on the same network can sign in).
+# task up, then open http://localhost:8080. It creates .env (sign-in secrets) once and allows
+# this machine's LAN address and hostname.local, so a phone on the same network can sign in.
+# Without Task: scripts/secrets.sh && docker compose up --build
 # Demo login: luke@rebellion.example / usetheforce
 name: starship-catalog
 
@@ -59,6 +60,7 @@ services:
     environment:
       DEX_ISSUER: http://localhost:8080/dex
       PUBLIC_ORIGINS: *origins
+      OAUTH2_CLIENT_SECRET: ${OAUTH2_CLIENT_SECRET:?run task up or scripts/secrets.sh first}
 
   oauth2-proxy:
     image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
@@ -68,9 +70,9 @@ services:
       OAUTH2_PROXY_PROVIDER: oidc
       OAUTH2_PROXY_PROVIDER_DISPLAY_NAME: Dex
       OAUTH2_PROXY_CLIENT_ID: starship-catalog
-      # Dev-only values for a localhost demo; override both in any real deployment.
-      OAUTH2_PROXY_CLIENT_SECRET: dev-only-client-secret
-      OAUTH2_PROXY_COOKIE_SECRET: dev-only-cookie-secret-change-me
+      # Per-machine secrets from .env, which `task up` (scripts/secrets.sh) creates.
+      OAUTH2_PROXY_CLIENT_SECRET: ${OAUTH2_CLIENT_SECRET:?run task up or scripts/secrets.sh first}
+      OAUTH2_PROXY_COOKIE_SECRET: ${OAUTH2_PROXY_COOKIE_SECRET:?run task up or scripts/secrets.sh first}
       OAUTH2_PROXY_COOKIE_SECURE: 'false'
       OAUTH2_PROXY_COOKIE_SAMESITE: lax
       OAUTH2_PROXY_EMAIL_DOMAINS: '*'

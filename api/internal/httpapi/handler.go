@@ -134,9 +134,15 @@ func (s *statusRecorder) WriteHeader(code int) {
 	s.ResponseWriter.WriteHeader(code)
 }
 
+// apiPolicy forbids anything an API response could do if opened as a page (a picture, say): no
+// scripts, no subresources, no framing, sandboxed.
+const apiPolicy = "default-src 'none'; frame-ancestors 'none'; sandbox"
+
 func logRequests(log *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
+		w.Header().Set("Content-Security-Policy", apiPolicy)
+		w.Header().Set("X-Content-Type-Options", "nosniff")
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
 		log.InfoContext(r.Context(), "request",

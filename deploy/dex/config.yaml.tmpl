@@ -31,7 +31,7 @@ staticPasswords:
 staticClients:
   - id: starship-catalog
     name: Starship Catalog
-    secret: {{ getenv "OAUTH2_CLIENT_SECRET" "dev-only-client-secret" }}
+    secret: {{ getenv "OAUTH2_CLIENT_SECRET" }}
     redirectURIs:
 {{- range (getenv "PUBLIC_ORIGINS" "http://localhost:8080" | strings.Split ",") }}
       - {{ . }}/oauth2/callback
