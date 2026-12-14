@@ -26,6 +26,8 @@ type Starship struct {
 	CostInCredits    *int64
 	LengthMeters     *float64
 	HyperdriveRating *float64
+	// Picture is nil when no picture of the Starship is known.
+	Picture *Picture
 }
 
 // BuiltBy reports whether id is one of the Starship's Manufacturers.

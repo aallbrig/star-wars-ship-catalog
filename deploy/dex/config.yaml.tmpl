@@ -12,6 +12,8 @@ web:
 frontend:
   issuer: Starship Catalog
   theme: dark
+  # Serve the image's web assets from disk so compose can override the login template.
+  dir: /srv/dex/web
 
 oauth2:
   skipApprovalScreen: true

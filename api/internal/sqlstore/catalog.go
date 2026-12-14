@@ -104,9 +104,10 @@ func ptr[T any](v sql.Null[T]) *T {
 
 // Starships returns every Starship with its Manufacturers in credit order.
 func (s *Store) Starships(ctx context.Context) ([]core.Starship, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, name, model, class, manufacturer_credit,
-		crew_min, crew_max, passengers_min, passengers_max, cost_in_credits, length_meters, hyperdrive_rating
-		FROM starships ORDER BY id`)
+	rows, err := s.db.QueryContext(ctx, `SELECT s.id, s.name, s.model, s.class, s.manufacturer_credit,
+		s.crew_min, s.crew_max, s.passengers_min, s.passengers_max, s.cost_in_credits, s.length_meters,
+		s.hyperdrive_rating, p.credit_title, p.credit_url
+		FROM starships s LEFT JOIN pictures p ON p.starship_id = s.id ORDER BY s.id`)
 	if err != nil {
 		return nil, fmt.Errorf("query starships: %w", err)
 	}
@@ -118,13 +119,17 @@ func (s *Store) Starships(ctx context.Context) ([]core.Starship, error) {
 		var crewMin, crewMax, paxMin, paxMax sql.NullInt64
 		var cost sql.Null[int64]
 		var length, hyperdrive sql.Null[float64]
+		var creditTitle, creditURL sql.NullString
 		err = rows.Scan(&st.ID, &st.Name, &st.Model, &st.Class, &st.ManufacturerCredit,
-			&crewMin, &crewMax, &paxMin, &paxMax, &cost, &length, &hyperdrive)
+			&crewMin, &crewMax, &paxMin, &paxMax, &cost, &length, &hyperdrive, &creditTitle, &creditURL)
 		if err != nil {
 			return nil, fmt.Errorf("scan starship: %w", err)
 		}
 		st.Crew, st.Passengers = rangeFrom(crewMin, crewMax), rangeFrom(paxMin, paxMax)
 		st.CostInCredits, st.LengthMeters, st.HyperdriveRating = ptr(cost), ptr(length), ptr(hyperdrive)
+		if creditTitle.Valid && creditURL.Valid {
+			st.Picture = &core.Picture{CreditTitle: creditTitle.String, CreditURL: creditURL.String}
+		}
 		index[st.ID] = len(starships)
 		starships = append(starships, st)
 	}

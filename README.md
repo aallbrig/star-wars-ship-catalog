@@ -1,7 +1,7 @@
 # Starship Catalog
 
 Sign in, browse every Starship from the [Star Wars API](https://swapi.tech) in a table, narrow
-it to one Manufacturer, and open any ship to spin a 3D model generated from its data.
+it to one Manufacturer, and open any ship to see its picture, specs and size against the fleet.
 
 ## Run it
 
@@ -21,7 +21,7 @@ Open <http://localhost:8080> and sign in as **luke@rebellion.example** / **useth
 |------|--------|
 | API | Go, `net/http`, server generated from an OpenAPI 3.0 contract (oapi-codegen) |
 | Data | One-shot ingest of swapi.tech into SQLite (pure Go driver) |
-| Web | React + TypeScript (Vite), Redux Toolkit + RTK Query hooks generated from the same contract, Bootstrap, Motion, three.js |
+| Web | React + TypeScript (Vite), Redux Toolkit + RTK Query hooks generated from the same contract, Bootstrap, Motion |
 | Auth | Dex (identity provider) + oauth2-proxy, enforced by nginx; the API verifies the ID token itself |
 | Run | Docker Compose: gateway, web, api, ingest, dex, oauth2-proxy |
 
@@ -35,6 +35,7 @@ flowchart LR
   A -- read-only --> S[(SQLite)]
   I[ingest<br/>runs once] -- raw, then mapped --> S
   I -- plain HTTP --> SW[swapi.tech]
+  I -- pictures --> WK[Wookieepedia]
 ```
 
 ## Highlights
@@ -49,6 +50,11 @@ flowchart LR
 - **One contract, both sides.** `contract/openapi.yaml` is validated against the official
   OpenAPI JSON Schema, generates the Go server and the typed React hooks, and a gate fails if
   generated code drifts. The API also validates requests against it.
+- **Real pictures, credited.** SWAPI has no images, so ingest pulls each ship's lead picture
+  from Wookieepedia through a hand-checked ship-to-article map (search picked novels and
+  disambiguation pages) and stores it in SQLite. Every picture links back to its article.
+  Pictures are fetched at runtime and never committed; this is a non-commercial fan project.
+  See [ADR 0006](docs/adr/0006-pictures-from-wookieepedia-at-ingest.md).
 - **Offline-safe demo.** If swapi.tech is unreachable, ingest falls back to a bundled snapshot.
   `task ingest:remap` re-applies the mapping to landed data without fetching.
 - **Strict gates on every commit.** gitleaks; golangci-lint with every linter on; TypeScript

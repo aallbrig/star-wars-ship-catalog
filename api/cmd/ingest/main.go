@@ -1,6 +1,7 @@
 // Command ingest lands SWAPI's Starships in the catalog database and maps them into the domain.
 //
-//	ingest         fetch swapi.tech (falling back to INGEST_SNAPSHOT), land raw, map
+//	ingest         fetch swapi.tech (falling back to INGEST_SNAPSHOT), land raw, map, then fetch
+//	               pictures from Wookieepedia (best effort; INGEST_PICTURES=off skips it)
 //	ingest remap   map the already-landed payloads again, without fetching
 package main
 
@@ -16,9 +17,13 @@ import (
 	"github.com/aallbrig/developer_town_interview/api/internal/ingest"
 	"github.com/aallbrig/developer_town_interview/api/internal/sqlstore"
 	"github.com/aallbrig/developer_town_interview/api/internal/swapi"
+	"github.com/aallbrig/developer_town_interview/api/internal/wookieepedia"
 )
 
-const fetchTimeout = 30 * time.Second
+const (
+	fetchTimeout    = 30 * time.Second
+	picturesTimeout = 2 * time.Minute
+)
 
 func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
@@ -58,6 +63,9 @@ func run(ctx context.Context, log *slog.Logger, args []string) error {
 			sources = append(sources, ingest.NamedSource{Name: "snapshot", Source: swapi.SnapshotFile{Path: snapshot}})
 		}
 		res, err = ingest.Run(ctx, store, log, sources...)
+		if err == nil && os.Getenv("INGEST_PICTURES") != "off" {
+			err = fetchPictures(ctx, store, log)
+		}
 	default:
 		return fmt.Errorf("%w: %v (usage: ingest [remap])", errUsage, args)
 	}
@@ -68,6 +76,21 @@ func run(ctx context.Context, log *slog.Logger, args []string) error {
 		slog.String("db", path), slog.String("source", res.Source), slog.Int64("run", res.RunID),
 		slog.Int("records", res.Records), slog.Int("starships", res.Starships),
 		slog.Int("manufacturers", res.Manufacturers))
+
+	return nil
+}
+
+func fetchPictures(ctx context.Context, store *sqlstore.Store, log *slog.Logger) error {
+	ctx, cancel := context.WithTimeout(ctx, picturesTimeout)
+	defer cancel()
+	wiki := wookieepedia.NewClient(
+		env("WOOKIEEPEDIA_BASE_URL", wookieepedia.DefaultBaseURL), &http.Client{Timeout: fetchTimeout},
+	)
+	n, err := ingest.Pictures(ctx, store, wiki, wookieepedia.Pages, log)
+	if err != nil {
+		return fmt.Errorf("pictures: %w", err)
+	}
+	log.Info("pictures ready", slog.Int("pictures", n))
 
 	return nil
 }

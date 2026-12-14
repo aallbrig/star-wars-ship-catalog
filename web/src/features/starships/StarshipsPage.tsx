@@ -95,7 +95,7 @@ export function StarshipsPage() {
                 <div className="docked-empty rounded text-center p-5">
                   <p className="h5 mb-2">Pick a Starship</p>
                   <p className="text-body-secondary mb-0">
-                    Its 3D model, built from its data, appears here.
+                    Its picture, size against the fleet and specs appear here.
                   </p>
                 </div>
               ) : (

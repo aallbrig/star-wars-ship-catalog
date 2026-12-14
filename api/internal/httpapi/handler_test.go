@@ -32,6 +32,40 @@ var errStore = errors.New("store down")
 
 func (failingRepo) Starships(context.Context) ([]core.Starship, error) { return nil, errStore }
 
+func (failingRepo) PictureFile(context.Context, string) (core.PictureFile, error) {
+	return core.PictureFile{}, errStore
+}
+
+// catalogStore is what the server reads: Starships and their pictures.
+type catalogStore interface {
+	core.StarshipRepository
+	core.PictureRepository
+}
+
+// withPicture is a catalog holding one picture, of the X-wing.
+type withPicture struct {
+	memstore.Store
+}
+
+func (w withPicture) Starships(ctx context.Context) ([]core.Starship, error) {
+	all, err := w.Store.Starships(ctx)
+	for i := range all {
+		if all[i].ID == "12" {
+			all[i].Picture = &core.Picture{CreditTitle: "T-65 X-wing starfighter", CreditURL: "https://wiki/T-65"}
+		}
+	}
+
+	return all, err
+}
+
+func (withPicture) PictureFile(_ context.Context, id string) (core.PictureFile, error) {
+	if id != "12" {
+		return core.PictureFile{}, core.ErrNoPicture
+	}
+
+	return core.PictureFile{ContentType: "image/png", Data: []byte("png")}, nil
+}
+
 var luke = httpapi.DevAuthenticator{User: httpapi.Principal{Email: "luke@rebellion.example", Name: "Luke"}}
 
 func snapshotRepo(t *testing.T) memstore.Store {
@@ -59,11 +93,11 @@ type response struct {
 }
 
 func serve(
-	t *testing.T, repo core.StarshipRepository, auth httpapi.Authenticator, target string,
+	t *testing.T, repo catalogStore, auth httpapi.Authenticator, target string,
 ) (response, []byte) {
 	t.Helper()
 	log := slog.New(slog.DiscardHandler)
-	handler, err := httpapi.NewHandler(httpapi.NewServer(repo, log), auth, log)
+	handler, err := httpapi.NewHandler(httpapi.NewServer(repo, repo, log), auth, log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,6 +230,47 @@ func TestStoreFailures(t *testing.T) {
 			t.Parallel()
 			resp, _ := serve(t, failingRepo{}, luke, target)
 			expect(t, resp, status, "application/problem+json")
+		})
+	}
+}
+
+func TestStarshipPicture(t *testing.T) {
+	t.Parallel()
+	repo := withPicture{snapshotRepo(t)}
+	resp, body := serve(t, repo, luke, "/api/starships/12/picture")
+	expect(t, resp, http.StatusOK, "image/png")
+	if string(body) != "png" {
+		t.Errorf("body = %q", body)
+	}
+	_, body = serve(t, repo, luke, "/api/starships?manufacturer=incom-corporation")
+	list := decode[httpapi.StarshipList](t, body)
+	for _, s := range list.Items {
+		want := s.Id == "12"
+		if (s.Picture != nil) != want {
+			t.Errorf("starship %s picture = %+v", s.Id, s.Picture)
+		}
+		if want && s.Picture.Url != "/api/starships/12/picture" {
+			t.Errorf("picture url = %q", s.Picture.Url)
+		}
+	}
+}
+
+func TestStarshipPictureErrors(t *testing.T) {
+	t.Parallel()
+	cases := map[string]struct {
+		repo   catalogStore
+		target string
+		status int
+	}{
+		"no picture": {withPicture{snapshotRepo(t)}, "/api/starships/10/picture", http.StatusNotFound},
+		"bad id":     {withPicture{snapshotRepo(t)}, "/api/starships/x-wing/picture", http.StatusBadRequest},
+		"store down": {failingRepo{}, "/api/starships/12/picture", http.StatusInternalServerError},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			resp, _ := serve(t, c.repo, luke, c.target)
+			expect(t, resp, c.status, "application/problem+json")
 		})
 	}
 }

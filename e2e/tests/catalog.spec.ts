@@ -65,3 +65,19 @@ test("the API refuses unauthenticated requests with JSON", async ({
     "application/problem+json",
   );
 });
+
+test("a deep link survives signing in", async ({ page }) => {
+  await page.goto("/?manufacturer=kuat-drive-yards&ship=15");
+  await page.getByLabel(/email/i).fill("luke@rebellion.example");
+  await page.getByLabel(/password/i).fill("usetheforce");
+  await page.getByRole("button", { name: /login/i }).click();
+  await expect(
+    page.getByRole("status", { name: "Showing 4 of 36 Starships" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Executor", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: /Wookieepedia · Executor/ }),
+  ).toHaveAttribute("href", "https://starwars.fandom.com/wiki/Executor");
+});

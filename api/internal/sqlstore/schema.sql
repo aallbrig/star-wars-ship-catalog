@@ -43,3 +43,14 @@ CREATE TABLE IF NOT EXISTS starship_manufacturers (
   position        INTEGER NOT NULL,
   PRIMARY KEY (starship_id, manufacturer_id)
 );
+
+-- Pictures outlive a re-map: keyed by Starship id, replaced only when a fetch succeeds.
+CREATE TABLE IF NOT EXISTS pictures (
+  starship_id  TEXT PRIMARY KEY,
+  credit_title TEXT NOT NULL,
+  credit_url   TEXT NOT NULL,
+  source_url   TEXT NOT NULL,
+  content_type TEXT NOT NULL CHECK (content_type LIKE 'image/%'),
+  data         BLOB NOT NULL,
+  fetched_at   TEXT NOT NULL
+);
