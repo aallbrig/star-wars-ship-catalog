@@ -56,19 +56,26 @@ func problem(status int, title, detail string) Problem {
 func (s Server) ListStarships(
 	ctx context.Context, request ListStarshipsRequestObject,
 ) (ListStarshipsResponseObject, error) {
-	var filter core.ManufacturerID
+	var filter core.Filter
 	if request.Params.Manufacturer != nil {
-		filter = core.ManufacturerID(*request.Params.Manufacturer)
+		filter.Manufacturer = core.ManufacturerID(*request.Params.Manufacturer)
+	}
+	if request.Params.Faction != nil {
+		filter.Faction = core.FactionID(*request.Params.Faction)
 	}
 	page, err := s.catalog.Starships(ctx, filter)
-	if errors.Is(err, core.ErrUnknownManufacturer) {
+	switch {
+	case errors.Is(err, core.ErrUnknownManufacturer):
 		return ListStarships400ApplicationProblemPlusJSONResponse{
-			BadRequestApplicationProblemPlusJSONResponse(
-				problem(http.StatusBadRequest, "Unknown manufacturer", "No Starship credits "+string(filter)+"."),
-			),
+			BadRequestApplicationProblemPlusJSONResponse(problem(http.StatusBadRequest, "Unknown manufacturer",
+				"No Starship credits "+string(filter.Manufacturer)+".")),
 		}, nil
-	}
-	if err != nil {
+	case errors.Is(err, core.ErrUnknownFaction):
+		return ListStarships400ApplicationProblemPlusJSONResponse{
+			BadRequestApplicationProblemPlusJSONResponse(problem(http.StatusBadRequest, "Unknown faction",
+				"No Starship was flown by "+string(filter.Faction)+".")),
+		}, nil
+	case err != nil:
 		return ListStarships500ApplicationProblemPlusJSONResponse{
 			InternalErrorApplicationProblemPlusJSONResponse(s.internalError(ctx, "listStarships", err)),
 		}, nil
@@ -134,6 +141,24 @@ func (s Server) GetStarshipReplica(
 	}, nil
 }
 
+// ListFactions implements GET /factions.
+func (s Server) ListFactions(ctx context.Context, _ ListFactionsRequestObject) (ListFactionsResponseObject, error) {
+	summaries, err := s.catalog.Factions(ctx)
+	if err != nil {
+		return ListFactions500ApplicationProblemPlusJSONResponse{
+			InternalErrorApplicationProblemPlusJSONResponse(s.internalError(ctx, "listFactions", err)),
+		}, nil
+	}
+	items := make([]Faction, 0, len(summaries))
+	for _, f := range summaries {
+		items = append(items, Faction{
+			Id: string(f.ID), Name: f.Name, StarshipCount: int32(f.StarshipCount), //nolint:gosec // small
+		})
+	}
+
+	return ListFactions200JSONResponse{Items: items}, nil
+}
+
 // ListManufacturers implements GET /manufacturers.
 func (s Server) ListManufacturers(
 	ctx context.Context, _ ListManufacturersRequestObject,
@@ -194,7 +219,13 @@ func toStarship(s core.Starship) Starship {
 		refs = append(refs, ManufacturerRef{Id: string(m.ID), Name: m.Name})
 	}
 
+	factions := make([]FactionRef, 0, len(s.Factions))
+	for _, f := range s.Factions {
+		factions = append(factions, FactionRef{Id: string(f.ID), Name: f.Name})
+	}
+
 	return Starship{
+		Factions:           factions,
 		Id:                 s.ID,
 		Name:               s.Name,
 		Model:              s.Model,

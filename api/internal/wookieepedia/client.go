@@ -63,8 +63,8 @@ type queryResponse struct {
 }
 
 // resolve follows title through the wiki's normalisation, then its redirect.
-func (r queryResponse) resolve(title string) string {
-	for _, hops := range [][]redirect{r.Query.Normalized, r.Query.Redirects} {
+func resolve(title string, normalized, redirects []redirect) string {
+	for _, hops := range [][]redirect{normalized, redirects} {
 		for _, h := range hops {
 			if h.From == title {
 				title = h.To
@@ -153,7 +153,7 @@ func (c Client) leadImages(ctx context.Context, pages map[string]string) (map[st
 	}
 	leads := map[string]lead{}
 	for _, t := range titles {
-		if l, ok := byTitle[resp.resolve(t)]; ok {
+		if l, ok := byTitle[resolve(t, resp.Query.Normalized, resp.Query.Redirects)]; ok {
 			leads[t] = l
 		}
 	}

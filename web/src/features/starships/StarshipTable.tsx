@@ -1,7 +1,10 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Starship } from "../../api/generated";
 import { ShipThumb } from "./ShipPicture";
-import { formatCount, formatMeasure, formatRange } from "./format";
+import { formatCompact, formatCount, formatMeasure, formatRange } from "./format";
+
+// Phone rows show the first Factions (in the order each took the ship up) and a count of the rest.
+const VISIBLE_FACTIONS = 2;
 
 interface Props {
   starships: readonly Starship[];
@@ -77,6 +80,44 @@ export function StarshipTable({ starships, selectedId, onOpen }: Props) {
                       <div className="d-md-none small text-body-secondary fw-normal">
                         {s.starshipClass} · {s.manufacturers.map((m) => m.name).join(", ")}
                       </div>
+                      <dl className="d-md-none row-stats small fw-normal mb-0">
+                        <div>
+                          <dt>Crew</dt>
+                          <dd>{formatRange(s.crew)}</dd>
+                        </div>
+                        <div>
+                          <dt>Passengers</dt>
+                          <dd>{formatRange(s.passengers)}</dd>
+                        </div>
+                        <div>
+                          <dt>Cost</dt>
+                          <dd>{formatCompact(s.costInCredits)}</dd>
+                        </div>
+                        <div>
+                          <dt>Hyperdrive</dt>
+                          <dd>{formatMeasure(s.hyperdriveRating)}</dd>
+                        </div>
+                      </dl>
+                      {s.factions.length > 0 && (
+                        <div className="d-md-none row-factions">
+                          {s.factions.slice(0, VISIBLE_FACTIONS).map((f) => (
+                            <span key={f.id} className="badge rounded-pill text-bg-light border">
+                              {f.name}
+                            </span>
+                          ))}
+                          {s.factions.length > VISIBLE_FACTIONS && (
+                            <span
+                              className="badge rounded-pill text-bg-light border"
+                              title={s.factions
+                                .slice(VISIBLE_FACTIONS)
+                                .map((f) => f.name)
+                                .join(", ")}
+                            >
+                              +{s.factions.length - VISIBLE_FACTIONS}
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </th>

@@ -21,6 +21,7 @@ export function starship(overrides: Partial<Starship> = {}): Starship {
       creditUrl: "https://starwars.fandom.com/wiki/Millennium_Falcon",
     },
     replica: null,
+    factions: [{ id: "rebel-alliance", name: "Rebel Alliance" }],
     ...overrides,
   };
 }

@@ -65,3 +65,23 @@ CREATE TABLE IF NOT EXISTS replicas (
   data        BLOB NOT NULL CHECK (substr(data, 1, 4) = CAST('glTF' AS BLOB)),
   fetched_at  TEXT NOT NULL
 );
+
+-- Wookieepedia articles exactly as published, mapped (with SWAPI's payloads) into Factions.
+CREATE TABLE IF NOT EXISTS raw_articles (
+  starship_id TEXT PRIMARY KEY,
+  title       TEXT NOT NULL,
+  wikitext    TEXT NOT NULL,
+  fetched_at  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS factions (
+  id   TEXT PRIMARY KEY,
+  name TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS starship_factions (
+  starship_id TEXT    NOT NULL REFERENCES starships (id) ON DELETE CASCADE,
+  faction_id  TEXT    NOT NULL REFERENCES factions (id),
+  position    INTEGER NOT NULL,
+  PRIMARY KEY (starship_id, faction_id)
+);

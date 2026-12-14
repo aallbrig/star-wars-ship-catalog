@@ -17,6 +17,12 @@ The free-text line SWAPI publishes for a Starship naming one or more Manufacture
 "Kuat Drive Yards, Fondor Shipyards".
 _Avoid_: Manufacturer (when the raw text is meant)
 
+**Faction**:
+A major power that flew a Starship, such as the Galactic Empire or the Rebel Alliance, read from
+the Starship's encyclopedia entry. A Starship can have several. A craft a Faction stole or
+captured is not that Faction's.
+_Avoid_: Affiliation (the encyclopedia's raw list, which names many minor groups), side, team
+
 **Picture**:
 A published image of a Starship, credited to the article it comes from.
 _Avoid_: Image, photo, thumbnail (a thumbnail is just a small Picture)

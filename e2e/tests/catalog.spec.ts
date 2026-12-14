@@ -1,4 +1,17 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+
+async function openMenuOnPhones(page: Page) {
+  const menu = page.getByRole("button", { name: "Menu" });
+  if (await menu.isVisible()) {
+    await menu.click();
+  }
+}
+
+async function closeMenuOnPhones(page: Page) {
+  if (await page.getByRole("button", { name: "Menu" }).isVisible()) {
+    await page.keyboard.press("Escape");
+  }
+}
 
 test("sign in, browse, filter by Manufacturer, inspect a ship, sign out", async ({
   page,
@@ -16,11 +29,15 @@ test("sign in, browse, filter by Manufacturer, inspect a ship, sign out", async 
     page.getByRole("status", { name: "Showing 36 of 36 Starships" }),
   ).toBeVisible();
   await expect(page.getByRole("table")).toBeVisible();
-  // The signed-in user (the name is hidden on narrow screens; sign-out is always there).
-  await expect(page.getByTitle("luke@rebellion.example")).toHaveText(
-    "Luke Skywalker",
-  );
-  await expect(page.getByRole("button", { name: /sign out/i })).toBeVisible();
+  // The signed-in user: in the navbar, or on phones behind the menu button.
+  await openMenuOnPhones(page);
+  await expect(
+    page.getByTitle("luke@rebellion.example").filter({ visible: true }),
+  ).toHaveText("Luke Skywalker");
+  await expect(
+    page.getByRole("button", { name: /sign out/i }).filter({ visible: true }),
+  ).toBeVisible();
+  await closeMenuOnPhones(page);
 
   // Choosing a Manufacturer narrows the table; choosing none shows all again.
   const select = page.getByRole("combobox", { name: "Manufacturer" });
@@ -51,7 +68,11 @@ test("sign in, browse, filter by Manufacturer, inspect a ship, sign out", async 
   ).toBeVisible();
 
   // Signing out ends the session: the next visit asks to sign in again.
-  await page.getByRole("button", { name: /sign out/i }).click();
+  await openMenuOnPhones(page);
+  await page
+    .getByRole("button", { name: /sign out/i })
+    .filter({ visible: true })
+    .click();
   await page.goto("/");
   await expect(page).toHaveURL(/\/dex\/auth/);
 });

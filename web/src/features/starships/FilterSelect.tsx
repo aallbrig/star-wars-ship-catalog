@@ -1,19 +1,33 @@
 import { useId } from "react";
-import type { Manufacturer } from "../../api/generated";
+
+interface Option {
+  id: string;
+  name: string;
+  starshipCount: number;
+}
 
 interface Props {
-  manufacturers: readonly Manufacturer[];
+  label: string;
+  allLabel: string;
+  options: readonly Option[];
   value: string;
   onChange: (id: string) => void;
   disabled?: boolean;
 }
 
-export function ManufacturerSelect({ manufacturers, value, onChange, disabled = false }: Props) {
+export function FilterSelect({
+  label,
+  allLabel,
+  options,
+  value,
+  onChange,
+  disabled = false,
+}: Props) {
   const id = useId();
   return (
     <div>
       <label htmlFor={id} className="form-label fw-semibold">
-        Manufacturer
+        {label}
       </label>
       <select
         id={id}
@@ -24,10 +38,10 @@ export function ManufacturerSelect({ manufacturers, value, onChange, disabled = 
           onChange(e.target.value);
         }}
       >
-        <option value="">All manufacturers</option>
-        {manufacturers.map((m) => (
-          <option key={m.id} value={m.id}>
-            {m.name} ({m.starshipCount})
+        <option value="">{allLabel}</option>
+        {options.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.name} ({o.starshipCount})
           </option>
         ))}
       </select>

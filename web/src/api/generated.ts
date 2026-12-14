@@ -11,6 +11,7 @@ const injectedRtkApi = api
           url: `/starships`,
           params: {
             manufacturer: queryArg.manufacturer,
+            faction: queryArg.faction,
           },
         }),
         providesTags: ["starships"],
@@ -21,6 +22,10 @@ const injectedRtkApi = api
       }),
       getStarshipReplica: build.query<GetStarshipReplicaApiResponse, GetStarshipReplicaApiArg>({
         query: (queryArg) => ({ url: `/starships/${queryArg.id}/replica` }),
+        providesTags: ["starships"],
+      }),
+      listFactions: build.query<ListFactionsApiResponse, ListFactionsApiArg>({
+        query: () => ({ url: `/factions` }),
         providesTags: ["starships"],
       }),
       listManufacturers: build.query<ListManufacturersApiResponse, ListManufacturersApiArg>({
@@ -40,10 +45,12 @@ const injectedRtkApi = api
   });
 export { injectedRtkApi as catalogApi };
 export type ListStarshipsApiResponse =
-  /** status 200 The matching Starships, ordered by name. */ StarshipList;
+  /** status 200 The matching Starships, smallest first (by length; unknown lengths last, then by name). */ StarshipList;
 export type ListStarshipsApiArg = {
-  /** A Manufacturer id; omit it for every Starship. */
+  /** A Manufacturer id; omit it for every Manufacturer. */
   manufacturer?: ManufacturerId;
+  /** A Faction id; omit it for every Faction. Combines with manufacturer. */
+  faction?: FactionId;
 };
 export type GetStarshipPictureApiResponse =
   /** status 200 The picture, credited on the Starship's picture.creditUrl. */ Blob;
@@ -57,6 +64,8 @@ export type GetStarshipReplicaApiArg = {
   /** The Starship's id. */
   id: string;
 };
+export type ListFactionsApiResponse = /** status 200 Factions, most Starships first. */ FactionList;
+export type ListFactionsApiArg = void;
 export type ListManufacturersApiResponse =
   /** status 200 Manufacturers ordered by name. */ ManufacturerList;
 export type ListManufacturersApiArg = void;
@@ -74,6 +83,11 @@ export type ManufacturerRef = {
 export type Range = {
   min: number;
   max: number;
+};
+export type FactionId = string;
+export type FactionRef = {
+  id: FactionId;
+  name: string;
 };
 export type Picture = {
   /** Where to fetch the image, relative to this API's origin. */
@@ -104,6 +118,8 @@ export type Starship = {
   costInCredits: number | null;
   lengthMeters: number | null;
   hyperdriveRating: number | null;
+  /** Factions that flew the Starship, in the order they took it up. */
+  factions: FactionRef[];
   /** The Starship's picture, or null when none is known. */
   picture: Picture | null;
   /** The Starship's 3D replica, or null when none is known. */
@@ -119,6 +135,14 @@ export type Problem = {
   title: string;
   status: number;
   detail?: string;
+};
+export type Faction = {
+  id: FactionId;
+  name: string;
+  starshipCount: number;
+};
+export type FactionList = {
+  items: Faction[];
 };
 export type Manufacturer = {
   id: ManufacturerId;
@@ -141,6 +165,7 @@ export const {
   useListStarshipsQuery,
   useGetStarshipPictureQuery,
   useGetStarshipReplicaQuery,
+  useListFactionsQuery,
   useListManufacturersQuery,
   useGetCurrentUserQuery,
   useGetHealthQuery,

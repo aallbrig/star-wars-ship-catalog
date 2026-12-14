@@ -1,8 +1,12 @@
 import { AnimatePresence } from "motion/react";
 import { useCallback } from "react";
-import { useListManufacturersQuery, useListStarshipsQuery } from "../../api/generated";
+import {
+  useListFactionsQuery,
+  useListManufacturersQuery,
+  useListStarshipsQuery,
+} from "../../api/generated";
 import { AnimatedCount } from "./AnimatedCount";
-import { ManufacturerSelect } from "./ManufacturerSelect";
+import { FilterSelect } from "./FilterSelect";
 import { StarshipPanel, StarshipSheet } from "./StarshipDetail";
 import { StarshipTable } from "./StarshipTable";
 import { useMediaQuery } from "./useMediaQuery";
@@ -10,9 +14,14 @@ import { useSearchParam } from "./useSearchParam";
 
 export function StarshipsPage() {
   const [manufacturer, setManufacturer] = useSearchParam("manufacturer");
+  const [faction, setFaction] = useSearchParam("faction");
   const [shipId, setShipId] = useSearchParam("ship");
   const manufacturers = useListManufacturersQuery();
-  const starships = useListStarshipsQuery(manufacturer === "" ? {} : { manufacturer });
+  const factions = useListFactionsQuery();
+  const starships = useListStarshipsQuery({
+    ...(manufacturer === "" ? {} : { manufacturer }),
+    ...(faction === "" ? {} : { faction }),
+  });
   // The whole fleet (cached) for the to-scale comparison and for a ship outside the filter.
   const fleet = useListStarshipsQuery({});
   const open = fleet.data?.items.find((s) => s.id === shipId);
@@ -20,9 +29,19 @@ export function StarshipsPage() {
   const closeSheet = useCallback(() => {
     setShipId("");
   }, [setShipId]);
-  const pickManufacturer = useCallback((id: string) => {
+  // Narrow to one Manufacturer or Faction, alone: a pick from a ship replaces any other filter.
+  const pickFilter = useCallback((param: "manufacturer" | "faction", id: string) => {
     const url = new URL(window.location.href);
-    url.searchParams.set("manufacturer", id);
+    url.searchParams.delete("manufacturer");
+    url.searchParams.delete("faction");
+    url.searchParams.set(param, id);
+    window.history.pushState(null, "", url);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, []);
+  const clearFilters = useCallback(() => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("manufacturer");
+    url.searchParams.delete("faction");
     window.history.pushState(null, "", url);
     window.dispatchEvent(new PopStateEvent("popstate"));
   }, []);
@@ -33,8 +52,8 @@ export function StarshipsPage() {
           starship: open,
           fleet: fleet.data?.items ?? [],
           onClose: closeSheet,
-          onPickManufacturer: (id: string) => {
-            pickManufacturer(id);
+          onPickFilter: (param: "manufacturer" | "faction", id: string) => {
+            pickFilter(param, id);
             if (!docked) {
               closeSheet();
             }
@@ -58,9 +77,17 @@ export function StarshipsPage() {
         aria-label={`Showing ${String(starships.data.items.length)} of ${String(starships.data.total)} Starships`}
       >
         Showing <AnimatedCount value={starships.data.items.length} /> of {starships.data.total}{" "}
-        Starships
+        Starships, smallest first
         <span className="d-xl-none"> · tap one to inspect it</span>
       </p>
+      {starships.data.items.length === 0 && (
+        <div className="alert alert-secondary d-flex justify-content-between align-items-center">
+          <span>No Starships match these filters.</span>
+          <button type="button" className="btn btn-sm btn-outline-secondary" onClick={clearFilters}>
+            Clear filters
+          </button>
+        </div>
+      )}
       <div className={starships.isFetching ? "fetching" : undefined}>
         <StarshipTable
           starships={starships.data.items}
@@ -77,13 +104,28 @@ export function StarshipsPage() {
     <>
       <div className="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-3">
         <h1 className="h3 mb-0">Starships</h1>
-        <div className="filter">
-          <ManufacturerSelect
-            manufacturers={manufacturers.data?.items ?? []}
+        <div className="filters">
+          <FilterSelect
+            label="Manufacturer"
+            allLabel="All manufacturers"
+            options={manufacturers.data?.items ?? []}
             value={manufacturer}
             onChange={setManufacturer}
             disabled={manufacturers.isLoading}
           />
+          <FilterSelect
+            label="Faction"
+            allLabel="All factions"
+            options={factions.data?.items ?? []}
+            value={faction}
+            onChange={setFaction}
+            disabled={factions.isLoading}
+          />
+          {(manufacturer !== "" || faction !== "") && (
+            <button type="button" className="btn btn-link clear-filters" onClick={clearFilters}>
+              Clear filters
+            </button>
+          )}
         </div>
       </div>
       {docked ? (

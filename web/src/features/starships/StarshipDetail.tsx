@@ -11,10 +11,10 @@ interface Props {
   starship: Starship;
   fleet: readonly Starship[];
   onClose: () => void;
-  onPickManufacturer: (id: string) => void;
+  onPickFilter: (param: "manufacturer" | "faction", id: string) => void;
 }
 
-function DetailBody({ starship, fleet, onClose, onPickManufacturer }: Props) {
+function DetailBody({ starship, fleet, onClose, onPickFilter }: Props) {
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     close.current?.focus({ preventScroll: true });
@@ -58,13 +58,32 @@ function DetailBody({ starship, fleet, onClose, onPickManufacturer }: Props) {
                 type="button"
                 className="btn btn-sm btn-outline-primary rounded-pill"
                 onClick={() => {
-                  onPickManufacturer(m.id);
+                  onPickFilter("manufacturer", m.id);
                 }}
               >
                 All by {m.name}
               </button>
             ))}
           </div>
+          {starship.factions.length > 0 && (
+            <div className="mb-3">
+              <div className="small text-body-secondary mb-1">Flown by</div>
+              <div className="d-flex flex-wrap gap-2">
+                {starship.factions.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    className="btn btn-sm btn-outline-secondary rounded-pill"
+                    onClick={() => {
+                      onPickFilter("faction", f.id);
+                    }}
+                  >
+                    {f.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <dl className="row mb-0 small">
             {facts.map(([label, value]) => (
               <div key={label} className="col-6 mb-2">

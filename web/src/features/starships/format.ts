@@ -37,3 +37,10 @@ export function scaleLabel(lengthMeters: number | null): string {
   const times = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(ratio);
   return `${meters} m · ${times} X-wings long`;
 }
+
+const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+
+// A short credit amount for tight spaces, e.g. 1.1B.
+export function formatCompact(value: number | null): string {
+  return value === null ? UNKNOWN : compact.format(value);
+}

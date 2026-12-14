@@ -18,7 +18,8 @@ func (s *Store) ReplaceCatalog(ctx context.Context, runID int64, starships []cor
 	}
 	defer rollback(tx)
 	for _, stmt := range []string{
-		`DELETE FROM starship_manufacturers`, `DELETE FROM starships`, `DELETE FROM manufacturers`,
+		`DELETE FROM starship_manufacturers`, `DELETE FROM starship_factions`, `DELETE FROM starships`,
+		`DELETE FROM manufacturers`, `DELETE FROM factions`,
 	} {
 		_, err = tx.ExecContext(ctx, stmt)
 		if err != nil {
@@ -26,8 +27,13 @@ func (s *Store) ReplaceCatalog(ctx context.Context, runID int64, starships []cor
 		}
 	}
 	manufacturers := map[core.ManufacturerID]struct{}{}
+	factions := map[core.FactionID]struct{}{}
 	for _, st := range starships {
 		err = insertStarship(ctx, tx, st, manufacturers)
+		if err != nil {
+			return err
+		}
+		err = linkFactions(ctx, tx, st, factions)
 		if err != nil {
 			return err
 		}
@@ -72,6 +78,26 @@ func insertStarship(
 			st.ID, m.ID, position)
 		if err != nil {
 			return fmt.Errorf("link %s to %s: %w", st.ID, m.ID, err)
+		}
+	}
+
+	return nil
+}
+
+func linkFactions(ctx context.Context, tx *sql.Tx, st core.Starship, seen map[core.FactionID]struct{}) error {
+	for position, f := range st.Factions {
+		if _, ok := seen[f.ID]; !ok {
+			_, err := tx.ExecContext(ctx, `INSERT INTO factions (id, name) VALUES (?, ?)`, f.ID, f.Name)
+			if err != nil {
+				return fmt.Errorf("insert faction %s: %w", f.ID, err)
+			}
+			seen[f.ID] = struct{}{}
+		}
+		_, err := tx.ExecContext(ctx,
+			`INSERT INTO starship_factions (starship_id, faction_id, position) VALUES (?, ?, ?)`,
+			st.ID, f.ID, position)
+		if err != nil {
+			return fmt.Errorf("link %s to %s: %w", st.ID, f.ID, err)
 		}
 	}
 
@@ -183,6 +209,35 @@ func (s *Store) attachManufacturers(
 	err = rows.Err()
 	if err != nil {
 		return nil, fmt.Errorf("read manufacturers: %w", err)
+	}
+
+	return s.attachFactions(ctx, starships, index)
+}
+
+func (s *Store) attachFactions(
+	ctx context.Context, starships []core.Starship, index map[string]int,
+) ([]core.Starship, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT sf.starship_id, f.id, f.name
+		FROM starship_factions sf JOIN factions f ON f.id = sf.faction_id
+		ORDER BY sf.starship_id, sf.position`)
+	if err != nil {
+		return nil, fmt.Errorf("query factions: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var starshipID string
+		var f core.Faction
+		err = rows.Scan(&starshipID, &f.ID, &f.Name)
+		if err != nil {
+			return nil, fmt.Errorf("scan faction: %w", err)
+		}
+		if i, ok := index[starshipID]; ok {
+			starships[i].Factions = append(starships[i].Factions, f)
+		}
+	}
+	err = rows.Err()
+	if err != nil {
+		return nil, fmt.Errorf("read factions: %w", err)
 	}
 
 	return starships, nil
