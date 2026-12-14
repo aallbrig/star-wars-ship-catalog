@@ -1,0 +1,5 @@
+# Narrow, reviewed exceptions only.
+contract/openapi.yaml:
+  operation-4xx-response:
+    # The unauthenticated health check has no client error: it is up (200) or not (503).
+    - '#/paths/~1health/get/responses'

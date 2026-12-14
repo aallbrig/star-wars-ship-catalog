@@ -15,9 +15,33 @@ tasks:
       - task --list
 
   setup:
-    desc: Install the pre-commit and pre-push git hooks
+    desc: Install project dependencies and the pre-commit and pre-push git hooks
     cmds:
+      - npm ci --no-fund --no-audit
       - pre-commit install --install-hooks
+
+  doctor:
+    desc: Report what is missing to run or develop the project (any OS; fails only if it cannot run)
+    env:
+      DOCTOR_OS: '{{OS}}'
+    cmds:
+      - . ./scripts/doctor.sh
+
+  doctor:dev:
+    desc: Like doctor, but also fails when development tools are missing
+    env:
+      DOCTOR_OS: '{{OS}}'
+      DOCTOR_STRICT: '1'
+    cmds:
+      - . ./scripts/doctor.sh
+
+  install:
+    desc: Best-effort install of tooling for this OS, then project dependencies (never runs sudo)
+    env:
+      DOCTOR_OS: '{{OS}}'
+    cmds:
+      - . ./scripts/install.sh
+      - task: doctor
 
   ci:
     desc: All quality gates, no live services (also the pre-push hook)
@@ -31,6 +55,12 @@ tasks:
     cmds:
       - task: warn-untracked
       - SKIP=no-commit-to-branch pre-commit run --all-files
+
+  lint:openapi:
+    desc: Validate the OpenAPI document against the official 3.0 JSON Schema, then Redocly lint
+    cmds:
+      - SKIP=no-commit-to-branch pre-commit run check-openapi-schema --all-files
+      - npx --no-install redocly lint contract/openapi.yaml --format stylish
 
   lint:sh:
     desc: shellcheck (enable=all) and shfmt drift check on shell scripts
@@ -69,6 +99,11 @@ tasks:
     desc: Re-run shell lint on change (watch pane)
     cmds:
       - watchexec -e sh,bats --watch scripts --watch tests --restart -- task lint:sh
+
+  watch:openapi:
+    desc: Re-validate the OpenAPI document on change (watch pane)
+    cmds:
+      - watchexec -e yaml,json --watch contract --restart -- task lint:openapi
 
   watch:test:
     desc: Re-run tests on change (watch pane)

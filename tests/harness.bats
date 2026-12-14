@@ -39,8 +39,9 @@ setup() {
   local json defined mentions named missing=()
   json=$(task --list-all --json)
   defined=$(jq -r '.tasks[].name' <<< "${json}")
-  mentions=$(grep -rhoE 'task [a-z][a-z0-9:_-]*' .tmuxinator .pre-commit-config.yaml Taskfile.yml scripts)
-  named=$(awk '{print $2}' <<< "${mentions}")
+  # A preceding space, quote, backtick or line start: "go-task golangci-lint" is not a task.
+  mentions=$(grep -rhoE '(^|[[:space:]"`(])task [a-z][a-z0-9:_-]*' .tmuxinator .pre-commit-config.yaml Taskfile.yml scripts)
+  named=$(sed -E 's/.*task ([a-z][a-z0-9:_-]*)$/\1/' <<< "${mentions}")
   for t in ${named}; do
     grep -qxF "${t}" <<< "${defined}" || missing+=("${t}")
   done
@@ -50,9 +51,17 @@ setup() {
   }
 }
 
-@test "every shell script uses strict mode" {
-  local f
+@test "every shell script uses strict mode (bash: -Eeuo pipefail; POSIX sh: -eu)" {
+  local f shebang
   for f in scripts/*.sh; do
+    read -r shebang < "${f}"
+    if [[ "${shebang}" == "#!/bin/sh" ]]; then
+      grep -q '^set -eu$' "${f}" || {
+        echo "${f} lacks set -eu"
+        false
+      }
+      continue
+    fi
     grep -q '^set -Eeuo pipefail$' "${f}" || {
       echo "${f} lacks set -Eeuo pipefail"
       false
@@ -62,4 +71,31 @@ setup() {
       false
     }
   done
+}
+
+@test "doctor reports both tiers and passes the run tier on this machine" {
+  run task doctor
+  [[ "${status}" -eq 0 ]]
+  [[ "${output}" == *"To run the app"* ]]
+  [[ "${output}" == *"To develop"* ]]
+}
+
+@test "doctor fails and names the tool when a run-tier tool is missing" {
+  local bin task_bin
+  bin=$(mktemp -d)
+  task_bin=$(command -v task)
+  ln -s "${task_bin}" "${bin}/task"
+  run env PATH="${bin}" "${bin}/task" doctor
+  rm -rf "${bin}"
+  [[ "${status}" -ne 0 ]]
+  [[ "${output}" == *"MISSING  docker"* ]]
+}
+
+@test "the official OpenAPI schema rejects a document missing info.version" {
+  local doc
+  doc=$(mktemp --suffix=.yaml)
+  printf 'openapi: 3.0.3\ninfo: {title: x}\npaths: {}\n' > "${doc}"
+  run check-jsonschema --schemafile contract/schema/openapi-3.0.schema.json "${doc}"
+  rm -f "${doc}"
+  [[ "${status}" -ne 0 ]]
 }

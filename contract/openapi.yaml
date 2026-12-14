@@ -1,0 +1,280 @@
+---
+openapi: 3.0.3
+info:
+  title: Starship Catalog API
+  version: 0.1.0
+  description: >-
+    Starships ingested from swapi.tech and mapped into our own domain, narrowed by Manufacturer.
+    Every operation except the health check requires an authenticated user; the gateway
+    authenticates the browser session and forwards the user's ID token as a bearer token.
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+servers:
+  - url: /api
+    description: Behind the gateway
+security:
+  - bearerAuth: []
+tags:
+  - name: starships
+    description: The Starship catalog
+  - name: session
+    description: The signed-in user
+  - name: ops
+    description: Operational endpoints
+paths:
+  /starships:
+    get:
+      operationId: listStarships
+      tags: [starships]
+      summary: List Starships, optionally only those built by one Manufacturer
+      parameters:
+        - name: manufacturer
+          in: query
+          required: false
+          description: A Manufacturer id; omit it for every Starship.
+          schema:
+            $ref: '#/components/schemas/ManufacturerId'
+      responses:
+        '200':
+          description: The matching Starships, ordered by name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StarshipList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /manufacturers:
+    get:
+      operationId: listManufacturers
+      tags: [starships]
+      summary: List every Manufacturer credited with at least one Starship
+      responses:
+        '200':
+          description: Manufacturers ordered by name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManufacturerList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /me:
+    get:
+      operationId: getCurrentUser
+      tags: [session]
+      summary: The signed-in user
+      responses:
+        '200':
+          description: The user the request is authenticated as.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /health:
+    get:
+      operationId: getHealth
+      tags: [ops]
+      summary: Liveness and readiness of the API and its store
+      security: []
+      responses:
+        '200':
+          description: The API is up and its store is readable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: The store is not readable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: The OIDC ID token issued by Dex, forwarded by the gateway.
+  responses:
+    BadRequest:
+      description: The request is malformed, e.g. an unknown Manufacturer id.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: No valid authenticated user.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    InternalError:
+      description: An unexpected server failure.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    ManufacturerId:
+      type: string
+      description: Stable slug identifying one Manufacturer.
+      pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+      example: kuat-drive-yards
+    Manufacturer:
+      type: object
+      description: One company credited with building Starships.
+      required: [id, name, starshipCount]
+      properties:
+        id:
+          $ref: '#/components/schemas/ManufacturerId'
+        name:
+          type: string
+          example: Kuat Drive Yards
+        starshipCount:
+          type: integer
+          format: int32
+          minimum: 1
+    ManufacturerRef:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          $ref: '#/components/schemas/ManufacturerId'
+        name:
+          type: string
+    ManufacturerList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Manufacturer'
+    Range:
+      type: object
+      description: >-
+        A count SWAPI gives as a number or a range ("30-165"). A single number has min equal
+        to max.
+      required: [min, max]
+      properties:
+        min:
+          type: integer
+          format: int64
+          minimum: 0
+        max:
+          type: integer
+          format: int64
+          minimum: 0
+    Starship:
+      type: object
+      required:
+        - id
+        - name
+        - model
+        - starshipClass
+        - manufacturers
+        - manufacturerCredit
+        - crew
+        - passengers
+        - costInCredits
+        - lengthMeters
+        - hyperdriveRating
+      properties:
+        id:
+          type: string
+          description: The SWAPI uid.
+          example: '9'
+        name:
+          type: string
+          example: Death Star
+        model:
+          type: string
+        starshipClass:
+          type: string
+        manufacturers:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ManufacturerRef'
+        manufacturerCredit:
+          type: string
+          description: The Manufacturer credit exactly as SWAPI publishes it.
+        crew:
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/Range'
+          nullable: true
+          description: Null when SWAPI says unknown.
+        passengers:
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/Range'
+          nullable: true
+        costInCredits:
+          type: integer
+          format: int64
+          nullable: true
+        lengthMeters:
+          type: number
+          format: double
+          nullable: true
+        hyperdriveRating:
+          type: number
+          format: double
+          nullable: true
+    StarshipList:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Starship'
+        total:
+          type: integer
+          format: int32
+          description: How many Starships exist before filtering.
+    User:
+      type: object
+      required: [email, name]
+      properties:
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+    Health:
+      type: object
+      required: [status, starships]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        starships:
+          type: integer
+          format: int32
+          description: Starships in the store.
+    Problem:
+      type: object
+      description: RFC 9457 problem details.
+      required: [title, status]
+      properties:
+        type:
+          type: string
+          default: about:blank
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
