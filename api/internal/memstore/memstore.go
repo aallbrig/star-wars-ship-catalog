@@ -16,6 +16,7 @@ type Store struct {
 var (
 	_ core.StarshipRepository = Store{}
 	_ core.PictureRepository  = Store{}
+	_ core.ReplicaRepository  = Store{}
 )
 
 // New returns a Store holding starships.
@@ -31,4 +32,9 @@ func (s Store) Starships(context.Context) ([]core.Starship, error) {
 // PictureFile reports that an in-memory catalog holds no pictures.
 func (Store) PictureFile(context.Context, string) (core.PictureFile, error) {
 	return core.PictureFile{}, core.ErrNoPicture
+}
+
+// ReplicaFile reports that an in-memory catalog holds no replicas.
+func (Store) ReplicaFile(context.Context, string) ([]byte, error) {
+	return nil, core.ErrNoReplica
 }

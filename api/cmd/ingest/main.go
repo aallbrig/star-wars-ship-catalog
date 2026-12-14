@@ -1,7 +1,7 @@
 // Command ingest lands SWAPI's Starships in the catalog database and maps them into the domain.
 //
 //	ingest         fetch swapi.tech (falling back to INGEST_SNAPSHOT), land raw, map, then fetch
-//	               pictures from Wookieepedia (best effort; INGEST_PICTURES=off skips it)
+//	               pictures from Wookieepedia and replicas (best effort; INGEST_PICTURES=off skips both)
 //	ingest remap   map the already-landed payloads again, without fetching
 package main
 
@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/aallbrig/developer_town_interview/api/internal/ingest"
+	"github.com/aallbrig/developer_town_interview/api/internal/replicas"
 	"github.com/aallbrig/developer_town_interview/api/internal/sqlstore"
 	"github.com/aallbrig/developer_town_interview/api/internal/swapi"
 	"github.com/aallbrig/developer_town_interview/api/internal/wookieepedia"
@@ -91,6 +92,11 @@ func fetchPictures(ctx context.Context, store *sqlstore.Store, log *slog.Logger)
 		return fmt.Errorf("pictures: %w", err)
 	}
 	log.Info("pictures ready", slog.Int("pictures", n))
+	n, err = ingest.Replicas(ctx, store, replicas.NewClient(&http.Client{Timeout: fetchTimeout}), replicas.Sources, log)
+	if err != nil {
+		return fmt.Errorf("replicas: %w", err)
+	}
+	log.Info("replicas ready", slog.Int("replicas", n))
 
 	return nil
 }

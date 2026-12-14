@@ -17,17 +17,25 @@ type Server struct {
 	catalog  core.Catalog
 	repo     core.StarshipRepository
 	pictures core.PictureRepository
+	replicas core.ReplicaRepository
 	log      *slog.Logger
+}
+
+// Store is everything the server reads: Starships, their pictures and their replicas.
+type Store interface {
+	core.StarshipRepository
+	core.PictureRepository
+	core.ReplicaRepository
 }
 
 var _ StrictServerInterface = Server{}
 
-// NewServer returns a Server over repo and pictures.
-func NewServer(repo core.StarshipRepository, pictures core.PictureRepository, log *slog.Logger) Server {
-	return Server{catalog: core.NewCatalog(repo), repo: repo, pictures: pictures, log: log}
+// NewServer returns a Server over store.
+func NewServer(store Store, log *slog.Logger) Server {
+	return Server{catalog: core.NewCatalog(store), repo: store, pictures: store, replicas: store, log: log}
 }
 
-// pictureCache lets browsers keep a picture for a day; pictures change only when ingest runs.
+// pictureCache lets browsers keep a picture or replica for a day; both change only when ingest runs.
 const pictureCache = "private, max-age=86400"
 
 const maxStatus = 599
@@ -97,6 +105,32 @@ func (s Server) GetStarshipPicture(
 		Headers:       GetStarshipPicture200ResponseHeaders{CacheControl: &cache},
 		ContentType:   file.ContentType,
 		ContentLength: int64(len(file.Data)),
+	}, nil
+}
+
+// GetStarshipReplica implements GET /starships/{id}/replica.
+func (s Server) GetStarshipReplica(
+	ctx context.Context, request GetStarshipReplicaRequestObject,
+) (GetStarshipReplicaResponseObject, error) {
+	data, err := s.replicas.ReplicaFile(ctx, request.Id)
+	if errors.Is(err, core.ErrNoReplica) {
+		return GetStarshipReplica404ApplicationProblemPlusJSONResponse{
+			NotFoundApplicationProblemPlusJSONResponse(
+				problem(http.StatusNotFound, "No replica", "No 3D replica of Starship "+request.Id+" is known."),
+			),
+		}, nil
+	}
+	if err != nil {
+		return GetStarshipReplica500ApplicationProblemPlusJSONResponse{
+			InternalErrorApplicationProblemPlusJSONResponse(s.internalError(ctx, "getStarshipReplica", err)),
+		}, nil
+	}
+	cache := pictureCache
+
+	return GetStarshipReplica200ModelgltfBinaryResponse{
+		Body:          bytes.NewReader(data),
+		Headers:       GetStarshipReplica200ResponseHeaders{CacheControl: &cache},
+		ContentLength: int64(len(data)),
 	}, nil
 }
 
@@ -173,6 +207,19 @@ func toStarship(s core.Starship) Starship {
 		LengthMeters:       s.LengthMeters,
 		HyperdriveRating:   s.HyperdriveRating,
 		Picture:            toPicture(s),
+		Replica:            toReplica(s),
+	}
+}
+
+func toReplica(s core.Starship) *Replica {
+	if s.Replica == nil {
+		return nil
+	}
+
+	return &Replica{
+		Url:   "/api/starships/" + s.ID + "/replica",
+		Title: s.Replica.Title, Creator: s.Replica.Creator, License: s.Replica.License,
+		SourceUrl: s.Replica.SourceURL,
 	}
 }
 

@@ -19,6 +19,10 @@ const injectedRtkApi = api
         query: (queryArg) => ({ url: `/starships/${queryArg.id}/picture` }),
         providesTags: ["starships"],
       }),
+      getStarshipReplica: build.query<GetStarshipReplicaApiResponse, GetStarshipReplicaApiArg>({
+        query: (queryArg) => ({ url: `/starships/${queryArg.id}/replica` }),
+        providesTags: ["starships"],
+      }),
       listManufacturers: build.query<ListManufacturersApiResponse, ListManufacturersApiArg>({
         query: () => ({ url: `/manufacturers` }),
         providesTags: ["starships"],
@@ -47,6 +51,12 @@ export type GetStarshipPictureApiArg = {
   /** The Starship's id. */
   id: string;
 };
+export type GetStarshipReplicaApiResponse =
+  /** status 200 The replica, credited on the Starship's replica fields. */ Blob;
+export type GetStarshipReplicaApiArg = {
+  /** The Starship's id. */
+  id: string;
+};
 export type ListManufacturersApiResponse =
   /** status 200 Manufacturers ordered by name. */ ManufacturerList;
 export type ListManufacturersApiArg = void;
@@ -71,6 +81,14 @@ export type Picture = {
   creditTitle: string;
   creditUrl: string;
 };
+export type Replica = {
+  /** Where to fetch the glTF binary, relative to this API's origin. */
+  url: string;
+  title: string;
+  creator: string;
+  license: string;
+  sourceUrl: string;
+};
 export type Starship = {
   /** The SWAPI uid. */
   id: string;
@@ -88,6 +106,8 @@ export type Starship = {
   hyperdriveRating: number | null;
   /** The Starship's picture, or null when none is known. */
   picture: Picture | null;
+  /** The Starship's 3D replica, or null when none is known. */
+  replica: Replica | null;
 };
 export type StarshipList = {
   items: Starship[];
@@ -120,6 +140,7 @@ export type Health = {
 export const {
   useListStarshipsQuery,
   useGetStarshipPictureQuery,
+  useGetStarshipReplicaQuery,
   useListManufacturersQuery,
   useGetCurrentUserQuery,
   useGetHealthQuery,

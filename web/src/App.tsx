@@ -1,3 +1,4 @@
+import { Footer } from "./app/Footer";
 import { StarshipsPage } from "./features/starships/StarshipsPage";
 import { UserMenu } from "./features/session/UserMenu";
 
@@ -13,6 +14,7 @@ export function App() {
       <main className="container py-4">
         <StarshipsPage />
       </main>
+      <Footer />
     </>
   );
 }

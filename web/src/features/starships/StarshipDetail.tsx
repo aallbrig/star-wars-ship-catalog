@@ -3,7 +3,9 @@ import { useEffect, useRef } from "react";
 import type { Starship } from "../../api/generated";
 import { formatCount, formatMeasure, formatRange, scaleLabel } from "./format";
 import { ScaleStrip } from "./ScaleStrip";
-import { ShipHero } from "./ShipPicture";
+import { ShipStage } from "./ShipStage";
+import { ReplicaFlagLink } from "../flags/ReplicaFlagLink";
+import { replicaFor } from "../replicas/replicas";
 
 interface Props {
   starship: Starship;
@@ -46,7 +48,7 @@ function DetailBody({ starship, fleet, onClose, onPickManufacturer }: Props) {
         />
       </div>
       <div className="sheet-body">
-        <ShipHero starship={starship} />
+        <ShipStage key={starship.id} starship={starship} />
         <div className="p-3">
           <ScaleStrip starship={starship} fleet={fleet} />
           <div className="mb-3 d-flex flex-wrap gap-2">
@@ -74,6 +76,11 @@ function DetailBody({ starship, fleet, onClose, onPickManufacturer }: Props) {
           <p className="small text-body-secondary mt-2 mb-0">
             Credited as “{starship.manufacturerCredit}”
           </p>
+          {replicaFor(starship) !== null && (
+            <div className="mt-3 small">
+              <ReplicaFlagLink starship={starship} />
+            </div>
+          )}
         </div>
       </div>
     </>

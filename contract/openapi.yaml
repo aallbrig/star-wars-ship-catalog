@@ -83,6 +83,41 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+  /starships/{id}/replica:
+    get:
+      operationId: getStarshipReplica
+      tags: [starships]
+      summary: A Starship's 3D replica (glTF binary)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The Starship's id.
+          schema:
+            type: string
+            pattern: '^[0-9]+$'
+            maxLength: 10
+      responses:
+        '200':
+          description: The replica, credited on the Starship's replica fields.
+          headers:
+            Cache-Control:
+              description: Replicas change only when ingest runs.
+              schema:
+                type: string
+          content:
+            model/gltf-binary:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /manufacturers:
     get:
       operationId: listManufacturers
@@ -230,6 +265,7 @@ components:
         - lengthMeters
         - hyperdriveRating
         - picture
+        - replica
       properties:
         id:
           type: string
@@ -279,6 +315,34 @@ components:
           description: The Starship's picture, or null when none is known.
           allOf:
             - $ref: '#/components/schemas/Picture'
+        replica:
+          type: object
+          nullable: true
+          description: The Starship's 3D replica, or null when none is known.
+          allOf:
+            - $ref: '#/components/schemas/Replica'
+    Replica:
+      type: object
+      description: A freely licensed 3D model of a Starship, credited to its creator.
+      required: [url, title, creator, license, sourceUrl]
+      properties:
+        url:
+          type: string
+          description: Where to fetch the glTF binary, relative to this API's origin.
+          example: /api/starships/12/replica
+        title:
+          type: string
+          example: petblo sw xwing
+        creator:
+          type: string
+          example: Ross B
+        license:
+          type: string
+          example: CC-BY 3.0
+        sourceUrl:
+          type: string
+          format: uri
+          example: https://poly.pizza/m/9qvmlqsC4pd
     Picture:
       type: object
       description: >-
